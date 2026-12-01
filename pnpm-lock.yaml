@@ -33,11 +33,11 @@ importers:
         specifier: 0.1.1
         version: 0.1.1
       '@fungi.computer/caps':
-        specifier: 0.14.4
-        version: 0.14.4(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@types/react@18.3.3)(effect@4.0.2)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+        specifier: 0.15.0
+        version: 0.15.0(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@types/react@18.3.3)(effect@4.0.2)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@fungi.computer/maosaico':
-        specifier: 0.1.4
-        version: 0.1.4(@babel/core@7.29.16)(@babel/template@7.29.7)(@types/react@18.3.3)(react@18.3.1)
+        specifier: 0.2.0
+        version: 0.2.0(@babel/core@7.29.16)(@babel/template@7.29.7)(@types/react@18.3.3)(react@18.3.1)
       '@fungi.computer/puffball':
         specifier: 0.18.3
         version: 0.18.3
@@ -842,8 +842,8 @@ packages:
   '@fungi.computer/capnweb@0.12.0-fungi.0':
     resolution: {integrity: sha512-82WCBlrbJRx8Y6i+aMfF11seh4wb9aosgSrEvNulx6FqqNyDP/X5YyjL4pXItuQvAVKpt9sCjcE4zkXJvCqZDQ==}
 
-  '@fungi.computer/caps@0.14.4':
-    resolution: {integrity: sha512-OiWF9SgU9Xa3dCkmB2siDsM2VFrH4F3yKACe4yNQuXm2tVu4mmLzgQbDPSIhQwUxABURIAvEpu4MRgFsvwPfew==}
+  '@fungi.computer/caps@0.15.0':
+    resolution: {integrity: sha512-ixjl87Hdgv7I2mr6OY3F2aEIST2q+QNsLv3NLdRDSsAhGS+VWNonytpVkXrlj4c/bgWXKpn0fg8QQI+wH0z4Og==}
     peerDependencies:
       '@tanstack/react-form': ^1.33.2
       effect: 4.0.2
@@ -869,8 +869,8 @@ packages:
   '@fungi.computer/knapsack@0.4.42':
     resolution: {integrity: sha512-UkzZq3ZTGswqvd1mVLblSiBpqer2cHX0QiEpY7btFmAMXxSb2spwdKSoD0SPkt6YWWXGsn5gx4uMFgKThZAdoA==}
 
-  '@fungi.computer/maosaico@0.1.4':
-    resolution: {integrity: sha512-vlywMK9UnyqpXPva6R9sMOUURHfWHQQRVx20YmntDp0Aa6oSoQOYgwG/9+BYaBOv8pW7y2tDWEUCQqeG98F0Og==}
+  '@fungi.computer/maosaico@0.2.0':
+    resolution: {integrity: sha512-pypZO9ZaM+4rtK/YnGG5Ky+/ux6LScntWo1iOMtGxEHcQgmeEgSLQrbGpRqSlody+PGIACuQ6OuFvayiieCPzQ==}
     peerDependencies:
       react: '>=17'
 
@@ -3040,8 +3040,8 @@ packages:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
     hasBin: true
 
-  jose@6.2.18:
-    resolution: {integrity: sha512-doV4thUwgkrycJH4yLeqwTGIIZphHl+pk7CPReuMIhYhncmgzdko85MaCG4YQFTxqMFr1/oEH32tZuKKovcDEg==}
+  jose@6.2.19:
+    resolution: {integrity: sha512-NnThKzdK4dJTUQOBoMB0bF3Xmw4EtbFTo4xzeLaoBwcuOdBVDQcKB3/86DUTWjVMXkZOdaqZVo2OU6DllhS+9Q==}
 
   jotai@2.20.3:
     resolution: {integrity: sha512-N8L9FUbeGDP+0qNJw1FebOxt+5hk+jTOwUA2LlRE4C081jUcY6F1T/FSETp4DT2/INMtiSRZyNm2D+yZdzrSgA==}
@@ -5350,7 +5350,7 @@ snapshots:
 
   '@fungi.computer/capnweb@0.12.0-fungi.0': {}
 
-  '@fungi.computer/caps@0.14.4(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@types/react@18.3.3)(effect@4.0.2)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
+  '@fungi.computer/caps@0.15.0(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@types/react@18.3.3)(effect@4.0.2)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
       '@base-ui/react': 1.9.0(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@fungi.computer/stipe': 0.1.1
@@ -5451,7 +5451,7 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@fungi.computer/maosaico@0.1.4(@babel/core@7.29.16)(@babel/template@7.29.7)(@types/react@18.3.3)(react@18.3.1)':
+  '@fungi.computer/maosaico@0.2.0(@babel/core@7.29.16)(@babel/template@7.29.7)(@types/react@18.3.3)(react@18.3.1)':
     dependencies:
       jotai: 2.20.3(@babel/core@7.29.16)(@babel/template@7.29.7)(@types/react@18.3.3)(react@18.3.1)
       react: 18.3.1
@@ -5886,7 +5886,7 @@ snapshots:
       cross-spawn: 7.1.2
       eventsource: 3.0.7
       eventsource-parser: 3.1.1
-      jose: 6.2.18
+      jose: 6.2.19
       pkce-challenge: 5.0.2
       zod: 4.4.3
 
@@ -7781,7 +7781,7 @@ snapshots:
 
   jiti@2.7.0: {}
 
-  jose@6.2.18: {}
+  jose@6.2.19: {}
 
   jotai@2.20.3(@babel/core@7.29.16)(@babel/template@7.29.7)(@types/react@18.3.3)(react@18.3.1):
     optionalDependencies:
