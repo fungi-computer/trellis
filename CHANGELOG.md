@@ -1,5 +1,16 @@
 # @fungi.computer/trellis
 
+## 0.30.14
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/puffball@0.18.4
+  - @fungi.computer/agar@0.31.1
+  - @fungi.computer/braid@0.6.32
+  - @fungi.computer/workflows-wire@0.7.33
+  - @fungi.computer/shiitake-extensions@0.15.12
+
 ## 0.30.13
 
 ### Patch Changes
