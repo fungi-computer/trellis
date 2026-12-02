@@ -163,6 +163,7 @@ export function WorkflowsHome({
                   <button
                     type="button"
                     className="wf-home-name"
+                    title={row.title}
                     onClick={() => {
                       actions.open(row.workflowId);
                     }}
@@ -201,6 +202,7 @@ export function WorkflowsHome({
                         <Button
                           size="xs"
                           variant="outline"
+                          title={`${row.last.word} · ${row.last.ago}`}
                           onClick={() => {
                             if (row.last)
                               actions.openRun(row.workflowId, row.last.runId);

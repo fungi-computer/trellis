@@ -746,24 +746,27 @@ function Editor({
                 onPinMismatch={refuse}
               />
               {readOnly ? null : (
-                <Button
+                <div
                   className={
                     scope.graphId === "root"
                       ? "wf-add-step"
                       : "wf-add-step wf-add-step-inside"
                   }
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    openSearch({ point: centre() });
-                  }}
                 >
-                  Add a step
-                </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      openSearch({ point: centre() });
+                    }}
+                  >
+                    Add a step
+                  </Button>
+                  {draft.definition.nodes.length === 0 ? (
+                    <p className="wf-empty-hint">Press Tab to add a step</p>
+                  ) : null}
+                </div>
               )}
-              {!readOnly && draft.definition.nodes.length === 0 ? (
-                <p className="wf-empty-hint">Press Tab to add a step</p>
-              ) : null}
               {shownChange ? (
                 <DraftDiffOverlay
                   diff={shownChange.diff}

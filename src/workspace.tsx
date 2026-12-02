@@ -9,7 +9,8 @@ import { PortableShare, type ShareDialog } from "./sharing/portable-share.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
 import { SetupNotice } from "@fungi.computer/caps/blocks/setup-notice";
-import { FailureLine } from "@fungi.computer/caps/components/failure-line";
+import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
+import { typedFailureMessage } from "@fungi.computer/agar/errors";
 import { Button } from "@fungi.computer/caps/components/button";
 import { Toaster, toast } from "@fungi.computer/caps/components/toaster";
 import { Sigil } from "@fungi.computer/sigils";
@@ -156,7 +157,7 @@ export function WorkflowWorkspace({
       active = false;
     };
   }, [client]);
-  const [error, setError] = useState<Error | null>(null);
+  const [libraryError, setLibraryError] = useState<Error | null>(null);
   // Git access is asked for in use, never at install: until the owner
   // approves it the library cannot be read, which is not a failure.
   const [needsGit, setNeedsGit] = useState(false);
@@ -204,9 +205,9 @@ export function WorkflowWorkspace({
     choose(target.data);
   }, [client, openRequest, choose, go]);
   useEffect(() => {
+    setLibraryError(null);
     if (viewingSchedules) return;
     let active = true;
-    setError(null);
     setNeedsGit(false);
     setSlow(false);
     const timer = window.setTimeout(() => {
@@ -233,8 +234,14 @@ export function WorkflowWorkspace({
         if (!active) return;
         if (capabilityDenied.safeParse(cause).success) setNeedsGit(true);
         else
-          setError(
-            new Error("The workflow library could not be updated.", { cause }),
+          setLibraryError(
+            new Error(
+              typedFailureMessage(
+                "The workflow library could not be updated",
+                cause,
+              ),
+              { cause },
+            ),
           );
       });
     return () => {
@@ -268,14 +275,15 @@ export function WorkflowWorkspace({
       })
       .catch((cause: unknown) => {
         setApproving(false);
-        setError(new Error("App permissions could not be opened.", { cause }));
+        fail(typedFailureMessage("App permissions could not be opened", cause));
       });
   };
-  /** A failure is told once, as a toast; without a host to show one it heads the page. */
+  /** Action failures never replace the library or discard the current canvas. */
   const fail = useCallback(
     (message: string) => {
       if (notify) void notify.showToast({ message, tone: "error" });
-      else setError(new Error(message));
+      else
+        toast.error(message, { toasterId: actionToaster, closeButton: true });
     },
     [notify],
   );
@@ -291,6 +299,14 @@ export function WorkflowWorkspace({
       toast.dismiss(id);
     };
   }, []);
+  useEffect(() => {
+    if (!libraryError || viewingSchedules) return;
+    return offer(libraryError.message, {
+      label: "Retry",
+      onSelect: refreshLibrary,
+      persistent: true,
+    });
+  }, [libraryError, viewingSchedules, offer, refreshLibrary]);
   const create = useCallback(() => {
     go({ scope: { kind: "new" }, selectedRun: null });
   }, [go]);
@@ -338,7 +354,6 @@ export function WorkflowWorkspace({
   const firstRun =
     (scope.kind === "all-workflows" || scope.kind === "new") &&
     !needsGit &&
-    !error &&
     (scope.kind === "new" ||
       (Array.isArray(library) && workflows.length === 0));
   const sections = [
@@ -458,11 +473,6 @@ export function WorkflowWorkspace({
           onDialog={setShareDialog}
         />
       ) : null}
-      {!viewingSchedules && error ? (
-        <div className="wf-page">
-          <FailureLine message={error.message} onRetry={refreshLibrary} />
-        </div>
-      ) : null}
       {scope.kind !== "workflow" && scope.kind !== "new" ? (
         <Tabs
           className="wf-sections"
@@ -531,9 +541,22 @@ export function WorkflowWorkspace({
           />
         </main>
       ) : null}
+      {(scope.kind === "all-workflows" || scope.kind === "all-runs") &&
+      libraryError &&
+      !Array.isArray(library) ? (
+        <main className="wf-page wf-invitation">
+          <EmptyState
+            variant="panel"
+            title="Workflows unavailable"
+            description="Retry loading your library, or choose another section."
+            visual={<Sigil name="trellis" size={48} />}
+            primaryAction={{ label: "Retry", onSelect: refreshLibrary }}
+          />
+        </main>
+      ) : null}
       {scope.kind === "all-workflows" &&
       !needsGit &&
-      !error &&
+      !libraryError &&
       !Array.isArray(library) ? (
         <WorkflowsHomeLoading
           slow={slow && !library}
@@ -637,7 +660,7 @@ export function WorkflowWorkspace({
       ) : null}
       {scope.kind === "all-runs" &&
       !needsGit &&
-      !error &&
+      !libraryError &&
       !Array.isArray(library) ? (
         <main className="wf-page wf-invitation">
           <LoadingState

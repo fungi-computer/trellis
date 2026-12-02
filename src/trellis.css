@@ -105,13 +105,15 @@ body,
   min-width: 0;
   overflow: auto;
 }
-/* Run rows are Grove's inbox rows: Caps ActionRow, bead and age trailing on
-   the title's line. */
+/* Run rows use Caps ActionRow, with the bead and age beside the title. */
 .wf-run-list .list-row {
   padding: 0;
 }
-.wf-run-choice {
-  align-items: baseline;
+.wf-run-list .wf-run-choice {
+  height: 2rem;
+  min-height: 2rem;
+  padding-block: 0;
+  align-items: center;
 }
 .wf-thumb {
   display: inline-flex;
@@ -323,8 +325,7 @@ body,
   .wf-home-wide {
     display: none;
   }
-  /* On a phone each workflow is two lines: the name, then its last run, with
-     the switch beside both. */
+  /* Keep each workflow on one 32px line, with its run action still reachable. */
   .wf-home-table,
   .wf-home-table tbody {
     display: block;
@@ -334,14 +335,16 @@ body,
   }
   .wf-home-table tbody tr {
     display: grid;
-    grid-template-columns: 4.25rem minmax(0, 1fr);
-    grid-template-areas:
-      "on name"
-      "on last";
+    height: 2rem;
+    grid-template-columns: 4.25rem minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: "on name last";
     border-block-end: 1px solid
       color-mix(in oklab, currentColor 12%, transparent);
   }
   .wf-home-table tbody tr > * {
+    height: auto;
+    align-content: center;
     border-block-end: 0;
     max-width: none;
     min-width: 0;
@@ -352,6 +355,24 @@ body,
   }
   .wf-home-table tr > th {
     grid-area: name;
+    display: flex;
+    align-items: center;
+  }
+  .wf-home-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .wf-home-draft {
+    flex: none;
+  }
+  .wf-home-marks,
+  .wf-home-ago {
+    display: none;
+  }
+  .wf-home-last:has(button) .caps-status {
+    display: none;
   }
   .wf-home-table tr > :nth-child(4) {
     grid-area: last;

@@ -609,8 +609,8 @@ export function Runs({
                   {rows.map((item) => {
                     const when = new Date(item.startedAt).toISOString();
                     const line =
-                      runLatestLine(runs[item.runId]) ??
                       readErrors.get(item.runId)?.message ??
+                      runLatestLine(runs[item.runId]) ??
                       sourceLabel[item.source];
                     return (
                       <DataRow key={item.runId} data-run-id={item.runId}>
@@ -630,17 +630,21 @@ export function Runs({
                             onSelect(item.runId, item.workflowId);
                           }}
                           label={`${item.title ?? "Workflow title unavailable"}${"version" in item && item.version ? ` · v${String(item.version)}` : ""}`}
-                          description={
+                          title={
                             item.source === "manual"
                               ? line
                               : `${sourceLabel[item.source]} · ${line}`
                           }
                           trailing={
                             <span className="inline-flex items-center gap-1.5">
-                              <NodeStatus
-                                state={runBeadState(runs[item.runId])}
-                                bare
-                              />
+                              {readErrors.has(item.runId) ? (
+                                <span>{"Can't load"}</span>
+                              ) : (
+                                <NodeStatus
+                                  state={runBeadState(runs[item.runId])}
+                                  bare
+                                />
+                              )}
                               <time dateTime={when}>
                                 {versionRelativeTime(when)}
                               </time>

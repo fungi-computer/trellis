@@ -1,5 +1,22 @@
 # @fungi.computer/trellis
 
+## 0.30.17
+
+### Patch Changes
+
+- Changes since 0.30.16:
+
+  - fix(trellis): improve recovery, list rows and empty canvas
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.32.0
+  - @fungi.computer/puffball@0.20.0
+  - @fungi.computer/shiitake-extensions@0.16.0
+  - @fungi.computer/braid@0.6.35
+  - @fungi.computer/workflows-wire@0.7.36
+
 ## 0.30.16
 
 ### Patch Changes

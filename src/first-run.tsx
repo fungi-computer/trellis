@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import * as z from "zod";
+import { typedFailureMessage } from "@fungi.computer/agar/errors";
 import type { HostUi } from "@fungi.computer/agar";
 import { Button } from "@fungi.computer/caps/components/button";
 import { Sigil } from "@fungi.computer/sigils";
@@ -148,7 +149,7 @@ export function FirstRun({
       throw new Error(
         cause instanceof Error && cause.message.startsWith("Trellis needs")
           ? cause.message
-          : "The workflow could not be saved.",
+          : typedFailureMessage("The workflow could not be saved", cause),
         { cause },
       );
     }
