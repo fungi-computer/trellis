@@ -1,6 +1,8 @@
 import { applyTheme, getTheme } from "@fungi.computer/stipe/theme";
-import { AppError, connectApp, type AppRoot } from "@fungi.computer/agar";
-import { useAppContext, type AppMountState } from "@fungi.computer/agar/react";
+import { AppError, type AppRoot } from "@fungi.computer/agar";
+import { connectApp } from "@fungi.computer/agar-browser";
+import { useAppContext } from "@fungi.computer/agar/react";
+import { type AppMountState } from "@fungi.computer/agar-browser/react";
 import { Loader } from "@fungi.computer/caps/components/loader";
 import { Sigil } from "@fungi.computer/sigils";
 import { useEffect, useMemo, useState } from "react";
