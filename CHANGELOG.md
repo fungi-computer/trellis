@@ -1,5 +1,26 @@
 # @fungi.computer/trellis
 
+## 0.30.19
+
+### Patch Changes
+
+- Changes since 0.30.18:
+
+  - fix(apps): refresh connector consumers for optional results
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.0.1
+  - @fungi.computer/agar@0.33.0
+  - @fungi.computer/caps@0.15.1
+  - @fungi.computer/puffball@0.21.0
+  - @fungi.computer/shiitake-extensions@0.17.0
+  - @fungi.computer/braid@0.6.36
+  - @fungi.computer/workflows-wire@0.7.37
+
 ## 0.30.18
 
 ### Patch Changes
