@@ -1,5 +1,17 @@
 # @fungi.computer/trellis
 
+## 0.31.3
+
+### Patch Changes
+
+- Changes since 0.31.2:
+
+  - fix(bonsai): refresh check result schema pins
+  - fix(bonsai): pin workflow triggers to review events
+  - fix(bonsai): refresh check workflow event pins
+
+- @fungi.computer/shiitake-extensions@0.17.3
+
 ## 0.31.2
 
 ### Patch Changes

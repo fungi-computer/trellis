@@ -95,7 +95,7 @@
         "title": "Report running",
         "app": "bonsai",
         "method": "checks.report",
-        "methodDigest": "sha256:d9955fde688998be9ab0351216883fc9d80a40a3cd91d5587525303897c4713e",
+        "methodDigest": "sha256:25ec12b64453c8fd01ac76329b9d4ee82937584b2236c5c2373b3c7da840136e",
         "values": {
           "repo": {
             "from": {
@@ -352,7 +352,7 @@
         "title": "Report the result",
         "app": "bonsai",
         "method": "checks.report",
-        "methodDigest": "sha256:d9955fde688998be9ab0351216883fc9d80a40a3cd91d5587525303897c4713e",
+        "methodDigest": "sha256:25ec12b64453c8fd01ac76329b9d4ee82937584b2236c5c2373b3c7da840136e",
         "values": {
           "repo": {
             "from": {
@@ -409,7 +409,7 @@
         "on": "event",
         "app": "bonsai",
         "event": "change.opened",
-        "eventDigest": "sha256:4891b4e8b6254f25e52261e086ba60fa0f64481dd51994bb45d367e1fba825ed",
+        "eventDigest": "sha256:b2561f397455d7552431588a749edcb18dbb86ada1e6ea74744d885ec72fbbfd",
         "input": {
           "payload": {
             "from": {
@@ -434,7 +434,7 @@
         "on": "event",
         "app": "bonsai",
         "event": "change.updated",
-        "eventDigest": "sha256:b2ef079c0d54b2faab3ce438119b751aaf4d31da51be4049ce9a08978830c876",
+        "eventDigest": "sha256:26447a7d393dc2b328a4225a685556752aec6a52483e85922ab4ec777e4c7d3b",
         "input": {
           "payload": {
             "from": {
@@ -459,7 +459,7 @@
         "on": "event",
         "app": "bonsai",
         "event": "change.checks_requested",
-        "eventDigest": "sha256:7447e489a695b87dda43836a174e0c4a1463c32971fd7e36c1011f06f27d20ee",
+        "eventDigest": "sha256:70b5b65c87e6fcca2ae20967db0d85bac05ced7882504d649fdb62d6fadfae16",
         "input": {
           "payload": {
             "from": {
