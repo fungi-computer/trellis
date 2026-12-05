@@ -1,5 +1,18 @@
 # @fungi.computer/trellis
 
+## 0.31.1
+
+### Patch Changes
+
+- Changes since 0.31.0:
+
+  - fix(trellis): type toast cleanup as an explicit outcome
+  - fix(trellis): return the run notification outcome
+  - fix(trellis): make run recovery available in error toasts
+  - fix(trellis): name missing run causes and align the film fixture
+  - fix(trellis): type run failure state and deferred tests
+  - fix(trellis): state why run reads and cancellation fail
+
 ## 0.31.0
 
 ### Minor Changes

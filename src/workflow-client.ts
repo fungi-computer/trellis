@@ -424,7 +424,11 @@ export function workflowClient(
         { runId },
         z.union([runStatusSchema, z.object({ error: z.string() })]),
       );
-      if (!("runId" in result)) throw new Error(result.error);
+      if (!("runId" in result)) {
+        if (result.error === "not_found")
+          throw new LoadFailure({ kind: "not-found", subject: "run" });
+        throw new Error(result.error);
+      }
       return result;
     },
     answerReview: async (input: {

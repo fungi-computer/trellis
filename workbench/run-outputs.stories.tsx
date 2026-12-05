@@ -1,3 +1,4 @@
+import { Toaster, toast } from "@fungi.computer/caps/components/toaster";
 import { useMemo } from "react";
 import * as z from "zod";
 import * as S from "effect/Schema";
@@ -157,7 +158,17 @@ function RecordedRun({ failed }: { failed: boolean }) {
       <p role="note">
         Controlled run records · actual Runs renderer · no live provider claim
       </p>
+      <Toaster />
       <Runs
+        notify={(message, retry) => {
+          const id = toast.error(message, {
+            duration: retry ? Infinity : undefined,
+            action: retry ? { label: "Retry", onClick: retry } : undefined,
+          });
+          return () => {
+            toast.dismiss(id);
+          };
+        }}
         client={client}
         selectedRun="release-run"
         onSelect={() => undefined}

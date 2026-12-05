@@ -194,7 +194,7 @@ export function useTestRun({
     /** The test run's own recorded step results: what the canvas previews. */
     steps,
     /** The run could not be read; `refresh` tries again. */
-    readFailed: error,
+    readFailed: error !== null,
     refresh,
     available: target !== undefined,
     /** A test can start: the draft is saved and none is starting. */

@@ -1,5 +1,11 @@
 import { formatMoney } from "@fungi.computer/caps/lib/format-money";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import * as z from "zod";
+import {
+  failureMessage,
+  typedFailureMessage,
+} from "@fungi.computer/agar/errors";
+import { LoadFailure, loadCauseWords } from "../editor/load-cause.js";
 import { ReactFlowProvider } from "@xyflow/react";
 import {
   Dialog,
@@ -20,7 +26,6 @@ import {
 import { Surface } from "@fungi.computer/caps/components/surface";
 import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
-import { FailureLine } from "@fungi.computer/caps/components/failure-line";
 import type { WorkflowRunListItem } from "@fungi.computer/workflows-wire";
 import { versionRelativeTime } from "../history/relative-time.js";
 import { nodePorts } from "../editor/graph.js";
@@ -59,6 +64,14 @@ import {
 import { useRun } from "./use-run.js";
 import { useRunSummaries } from "./use-run-summaries.js";
 export type { OpenInApp } from "./run-timeline.js";
+/** Keep the client's classified load cause and the SDK's safe host wording. */
+function runFailureMessage(what: string, cause: unknown): string {
+  if (cause instanceof LoadFailure)
+    return `${what}: ${loadCauseWords(cause.load)}`;
+  return cause instanceof z.ZodError
+    ? failureMessage(what, cause)
+    : typedFailureMessage(what, cause);
+}
 const sourceLabel = {
   manual: "Manual",
   schedule: "Schedule",
@@ -97,6 +110,7 @@ function startedByLabel(
 }
 function RunDetail({
   client,
+  notify,
   item,
   readMedia,
   openIn,
@@ -107,6 +121,7 @@ function RunDetail({
   onAsk,
 }: {
   client: WorkflowClient;
+  notify: (message: string, retry?: () => void) => (() => void) | undefined;
   item: WorkflowRunListItem;
   readMedia?: ReadMedia;
   openIn?: OpenInApp;
@@ -121,6 +136,21 @@ function RunDetail({
   const { run: loaded, error, refresh } = useRun(client, item.runId);
   const run = loaded ?? undefined;
   useEffect(() => {
+    if (error)
+      return notify(
+        runFailureMessage("Run could not be loaded", error.cause),
+        refresh,
+      );
+    return undefined;
+  }, [error, notify, refresh]);
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+  useEffect(() => {
     if (run) onStatus(run);
   }, [run, onStatus]);
   const [graph, setGraph] = useState<
@@ -132,22 +162,31 @@ function RunDetail({
     | null
   >(null);
   const [selectedNode, setSelectedNode] = useState<string | null>(null);
-  const [graphError, setGraphError] = useState(false);
+  const [graphError, setGraphError] = useState<Error | null>(null);
   const [graphAttempt, setGraphAttempt] = useState(0);
   const [confirming, setConfirming] = useState(false);
   const [cancelling, setCancelling] = useState(false);
-  const [cancelError, setCancelError] = useState(false);
+  useEffect(() => {
+    if (graphError)
+      return notify(graphError.message, () => {
+        setGraphAttempt((value) => value + 1);
+      });
+    return undefined;
+  }, [graphError, notify]);
   // A test ran a draft and has no commit: it shows the draft as saved now.
   const commit = "commit" in item ? item.commit : null;
   useEffect(() => {
     let active = true;
     setGraph(null);
-    setGraphError(false);
+    setGraphError(null);
     void client
       .loadWorkflow(item.workflowId, commit === null ? "draft" : { commit })
       .then(async (draft) => {
         if (!draft) {
-          if (active) setGraphError(true);
+          if (active)
+            setGraphError(
+              new Error("The workflow for this run no longer exists."),
+            );
           return;
         }
         const { catalog, apps } = await client.catalog(
@@ -167,27 +206,56 @@ function RunDetail({
         });
       })
       .catch((cause: unknown) => {
-        void cause;
-        if (active) setGraphError(true);
+        if (active)
+          setGraphError(
+            new Error(
+              runFailureMessage(
+                "The steps for this run could not be loaded",
+                cause,
+              ),
+            ),
+          );
       });
     return () => {
       active = false;
     };
   }, [client, item.workflowId, commit, graphAttempt]);
+  const [cancelError, setCancelError] = useState<Error | null>(null);
+  useEffect(() => {
+    if (cancelError) return notify(cancelError.message);
+    return undefined;
+  }, [cancelError, notify]);
   async function cancel() {
+    setCancelError(null);
     setCancelling(true);
-    setCancelError(false);
     try {
       const result = await client.cancel(item.runId);
-      if ("error" in result || result.kind === "refused") setCancelError(true);
-      else {
+      if (!active.current) return;
+      if ("error" in result) {
+        setCancelError(
+          new Error(
+            result.error === "revoked"
+              ? "Run could not be cancelled: access to this run was revoked."
+              : typedFailureMessage("Run could not be cancelled", result),
+          ),
+        );
+      } else if (result.kind === "refused") {
+        setCancelError(
+          new Error(
+            "Run could not be cancelled: you don't have permission to cancel it.",
+          ),
+        );
+      } else {
         setConfirming(false);
         refresh();
       }
-    } catch {
-      setCancelError(true);
+    } catch (cause) {
+      if (active.current)
+        setCancelError(
+          new Error(runFailureMessage("Run could not be cancelled", cause)),
+        );
     } finally {
-      setCancelling(false);
+      if (active.current) setCancelling(false);
     }
   }
   const progress = runProgress(run?.events ?? [], run?.outcome ?? "active");
@@ -287,9 +355,6 @@ function RunDetail({
                     unfinished steps stop.
                   </DialogDescription>
                 </DialogHeader>
-                {cancelError ? (
-                  <p role="alert">Run could not be cancelled. Try again.</p>
-                ) : null}
                 <DialogFooter>
                   <Button
                     variant="ghost"
@@ -341,15 +406,20 @@ function RunDetail({
       panel={
         <>
           {error ? (
-            <FailureLine message="Run could not be loaded." onRetry={refresh} />
+            <Button size="sm" variant="outline" onClick={refresh}>
+              Retry run
+            </Button>
           ) : null}
           {graphError ? (
-            <FailureLine
-              message="The steps for this run could not be loaded."
-              onRetry={() => {
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
                 setGraphAttempt((value) => value + 1);
               }}
-            />
+            >
+              Retry steps
+            </Button>
           ) : null}
           {pending.map(({ review }) => {
             const candidates = definition
@@ -478,6 +548,7 @@ function useCompact() {
 
 export function Runs({
   client,
+  notify,
   workflowId,
   selectedRun,
   onSelect,
@@ -488,6 +559,7 @@ export function Runs({
   onAsk,
 }: {
   client: WorkflowClient;
+  notify: (message: string, retry?: () => void) => (() => void) | undefined;
   workflowId?: string;
   selectedRun: string | null;
   onSelect: (id: string, workflowId: string) => void;
@@ -498,8 +570,23 @@ export function Runs({
   /** Ask an Agent to change a workflow: opens its canvas on the Ask panel. */
   onAsk?: (workflowId: string) => void;
 }) {
-  const [items, setItems] = useState<WorkflowRunListItem[] | null>(null);
-  const [error, setError] = useState(false);
+  const [listing, setListing] = useState<{
+    client: WorkflowClient;
+    workflowId: string | undefined;
+    items: WorkflowRunListItem[];
+  } | null>(null);
+  const items =
+    listing?.client === client && listing.workflowId === workflowId
+      ? listing.items
+      : null;
+  const [error, setError] = useState<Error | null>(null);
+  useEffect(() => {
+    if (error)
+      return notify(error.message, () => {
+        setAttempt((value) => value + 1);
+      });
+    return undefined;
+  }, [error, notify]);
   const [attempt, setAttempt] = useState(0);
   const [viewerId, setViewerId] = useState<string | null>(null);
   const compact = useCompact();
@@ -526,14 +613,16 @@ export function Runs({
   }, [client]);
   useEffect(() => {
     let active = true;
-    setItems(null);
-    setError(false);
+    setError(null);
     void client.listRuns(workflowId).then(
       (rows) => {
-        if (active) setItems(rows);
+        if (active) setListing({ client, workflowId, items: rows });
       },
-      () => {
-        if (active) setError(true);
+      (cause: unknown) => {
+        if (active)
+          setError(
+            new Error(runFailureMessage("Runs could not be loaded", cause)),
+          );
       },
     );
     return () => {
@@ -569,12 +658,15 @@ export function Runs({
       {showList ? (
         <Surface placement="embedded" size="sm" className="wf-run-list">
           {error ? (
-            <FailureLine
-              message="Runs could not be loaded."
-              onRetry={() => {
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
                 setAttempt((value) => value + 1);
               }}
-            />
+            >
+              Retry runs
+            </Button>
           ) : null}
           {!items && !error ? <LoadingState message="Loading runs…" /> : null}
           {items?.length === 0 ? (
@@ -664,6 +756,7 @@ export function Runs({
         <RunDetail
           key={selected.runId}
           client={client}
+          notify={notify}
           item={selected}
           readMedia={readMedia}
           openIn={openIn}

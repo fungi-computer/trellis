@@ -299,6 +299,19 @@ export function WorkflowWorkspace({
       toast.dismiss(id);
     };
   }, []);
+  const notifyRunFailure = useCallback(
+    (message: string, retry?: () => void) => {
+      if (retry)
+        return offer(message, {
+          label: "Retry",
+          onSelect: retry,
+          persistent: true,
+        });
+      fail(message);
+      return undefined;
+    },
+    [offer, fail],
+  );
   useEffect(() => {
     if (!libraryError || viewingSchedules) return;
     return offer(libraryError.message, {
@@ -673,6 +686,7 @@ export function WorkflowWorkspace({
       {(scope.kind === "all-runs" && Array.isArray(library) && !needsGit) ||
       (scope.kind === "workflow" && tool === "runs") ? (
         <Runs
+          notify={notifyRunFailure}
           client={client}
           workflowId={workflowId ?? undefined}
           selectedRun={selectedRun}

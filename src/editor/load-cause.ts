@@ -18,7 +18,7 @@ const loadCauseSchema = S.Union([
   S.Struct({ kind: S.Literal("rebuilding") }),
   S.Struct({
     kind: S.Literal("not-found"),
-    subject: S.Literals(["workflow", "version"]),
+    subject: S.Literals(["workflow", "version", "run"]),
   }),
   S.Struct({ kind: S.Literal("unexpected") }),
 ]);
@@ -65,6 +65,8 @@ export function loadCauseWords(cause: LoadCause): string {
     case "rebuilding":
       return "the Hub is still rebuilding this workflow's copies; try again shortly.";
     case "not-found":
+      if (cause.subject === "run")
+        return "this run no longer exists or isn't available to you.";
       return cause.subject === "version"
         ? "that published version no longer exists."
         : "this workflow no longer exists.";
