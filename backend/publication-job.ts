@@ -139,6 +139,9 @@ export function createPublicationJobs(
   sql.exec(
     "CREATE INDEX IF NOT EXISTS workflow_publication_pending ON workflow_publication_jobs(lane,status)",
   );
+  sql.exec(
+    "CREATE INDEX IF NOT EXISTS workflow_publication_draft ON workflow_publication_jobs(workflow_id,revision)",
+  );
   const live = new Set<string>();
   function read(id: string): Row | null {
     const raw = sql
