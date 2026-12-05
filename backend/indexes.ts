@@ -3,8 +3,9 @@ import * as z from "zod";
 import * as Schema from "effect/Schema";
 import { workflowDefinitionSchema } from "@fungi.computer/braid";
 import { createReadCopies } from "@fungi.computer/agar/read-copy";
-import { gitSha1Schema } from "@fungi.computer/puffball/git-representation";
 import type { HostActor } from "@fungi.computer/puffball/app-method-runtime";
+import { createWorkflowLibraryStore } from "./library-store.js";
+import { createWorkflowFrontier } from "./workflow-frontier.js";
 import { createPublicationJobs } from "./publication-job.js";
 import { versionRefs } from "@fungi.computer/workflows-wire";
 import type { GitBinding } from "@fungi.computer/agar/git";
@@ -66,11 +67,6 @@ const publishedRevisionRow = z.strictObject({
   revision: z.number().int().positive(),
 });
 const draftChangeLimit = 100;
-
-const librarySnapshotSchema = z.strictObject({
-  refs: z.record(z.string(), gitSha1Schema),
-  items: listings,
-});
 
 /** Facet-local draft rows, immutable publication copies and run identities. */
 export type WorkflowStorage = {
@@ -143,7 +139,7 @@ export function createWorkflowIndexes(storage: WorkflowStorage) {
     maxBlobBytes: 1048576,
     maxBlobTotalBytes: 8388608,
   });
-  const library = copies.open("workflow.library", librarySnapshotSchema);
+  const library = createWorkflowLibraryStore(storage);
   const generation = copies.open(
     "workflow.revision",
     z.number().int().nonnegative(),
@@ -162,24 +158,7 @@ export function createWorkflowIndexes(storage: WorkflowStorage) {
     "workflow.versions",
     z.array(version).max(1000),
   );
-  const rebuildingRow = z.strictObject({
-    workflowId: z.string(),
-    main: copiedDocument.nullable(),
-    versions: z.array(version).max(1000),
-    versionOffset: z.number().int().nonnegative(),
-  });
-  const frontier = copies.open(
-    "workflow.frontier",
-    z.strictObject({
-      epoch: z.number().int().nonnegative(),
-      refs: z.array(z.strictObject({ name: z.string(), hash: gitSha1Schema })),
-      ids: z.array(z.string()).max(100),
-      offset: z.number().int().nonnegative(),
-      items: listings,
-      current: rebuildingRow.nullable(),
-      queue: z.array(rebuildingRow).max(4),
-    }),
-  );
+  const frontier = createWorkflowFrontier(storage, copies);
   function mergeDraftListings(items: z.output<typeof listings>) {
     const saved = new Map(items.map((item) => [item.workflowId, item]));
     for (const raw of sql
@@ -207,11 +186,14 @@ export function createWorkflowIndexes(storage: WorkflowStorage) {
       .sort((a, b) => a.workflowId.localeCompare(b.workflowId))
       .slice(0, 100);
   }
-  function librarySnapshot() {
-    const saved = library.read("all");
+  function libraryRevision() {
     const epoch = generation.read("all");
+    return epoch.kind === "ready" ? epoch.value : 0;
+  }
+  function librarySnapshot() {
+    const saved = library.read();
     return {
-      revision: epoch.kind === "ready" ? epoch.value : 0,
+      revision: libraryRevision(),
       snapshot: saved.kind === "ready" ? saved.value : null,
     };
   }
@@ -248,32 +230,14 @@ export function createWorkflowIndexes(storage: WorkflowStorage) {
             id,
             Date.now(),
           );
-          const currentLibrary = librarySnapshot();
-          const previous = currentLibrary.snapshot?.items.find(
-            (item) => item.workflowId === workflowId,
-          );
-          library.write(
-            "all",
-            currentLibrary.snapshot?.refs["refs/heads/main"] ?? null,
-            {
-              refs: currentLibrary.snapshot?.refs ?? {},
-              items: [
-                ...(currentLibrary.snapshot?.items ?? []).filter(
-                  (item) => item.workflowId !== workflowId,
-                ),
-                {
-                  workflowId,
-                  title: Schema.decodeUnknownSync(workflowDefinitionSchema)(
-                    content.definition,
-                  ).title,
-                  draftRevision: revision,
-                  published: previous?.published ?? null,
-                },
-              ]
-                .sort((a, b) => a.workflowId.localeCompare(b.workflowId))
-                .slice(0, 100),
-            },
-          );
+          library.saveDraft({
+            workflowId,
+            title: Schema.decodeUnknownSync(workflowDefinitionSchema)(
+              content.definition,
+            ).title,
+            draftRevision: revision,
+            published: library.item(workflowId)?.published ?? null,
+          });
           return { kind: "saved" as const, revision };
         });
       },
@@ -314,16 +278,14 @@ export function createWorkflowIndexes(storage: WorkflowStorage) {
             at: row.saved_at,
           };
         });
-      const live = librarySnapshot().snapshot?.items.find(
-        (item) => item.workflowId === workflowId,
-      )?.published;
+      const live = library.ready() ? library.item(workflowId)?.published : null;
       return {
         revision: current.revision,
         changedSince,
         liveVersion: live?.version ?? null,
       };
     },
-    libraryList: () => library.read("all"),
+    libraryList: () => library.read(),
     documents,
     versionCopies,
     publications,
@@ -359,20 +321,17 @@ export function createWorkflowIndexes(storage: WorkflowStorage) {
             ...(previous.kind === "ready" ? previous.value : []),
           ].slice(0, 1000),
         );
-        const current = librarySnapshot();
-        if (current.revision === epoch && current.snapshot)
-          library.write("all", commit, {
-            refs: {
-              ...current.snapshot.refs,
+        if (libraryRevision() === epoch && library.ready())
+          library.publish(
+            workflowId,
+            { commit, version: number },
+            commit,
+            {
               "refs/heads/main": commit,
               [`refs/tags/${workflowId}@v${String(number)}`]: commit,
             },
-            items: current.snapshot.items.map((item) =>
-              item.workflowId === workflowId
-                ? { ...item, published: { commit, version: number } }
-                : item,
-            ),
-          });
+            false,
+          );
       });
     },
     recordBackgroundPublication(
@@ -415,26 +374,18 @@ export function createWorkflowIndexes(storage: WorkflowStorage) {
           documents.write(`main:${workflowId}`, commit, saved);
         else if (copiedMain.kind === "ready" && copiedMain.head !== main)
           documents.stale(`main:${workflowId}`);
-        const current = librarySnapshot();
-        if (current.revision === epoch && current.snapshot) {
+        if (libraryRevision() === epoch && library.ready()) {
           const latest = versionRefs(workflowId, references)[0];
-          library.write("all", main, {
-            refs: Object.fromEntries(
-              references.map((ref) => [ref.name, ref.hash]),
-            ),
-            items: current.snapshot.items.map((item) => {
-              if (
-                item.workflowId !== workflowId ||
-                !latest ||
-                (item.published?.version ?? 0) > latest.version
-              )
-                return item;
-              return {
-                ...item,
-                published: { commit: latest.commit, version: latest.version },
-              };
-            }),
-          });
+          const previous = library.item(workflowId)?.published;
+          library.publish(
+            workflowId,
+            latest && (previous?.version ?? 0) <= latest.version
+              ? { commit: latest.commit, version: latest.version }
+              : (previous ?? null),
+            main,
+            Object.fromEntries(references.map((ref) => [ref.name, ref.hash])),
+            true,
+          );
         }
       });
     },
@@ -447,25 +398,16 @@ export function createWorkflowIndexes(storage: WorkflowStorage) {
         items: z.output<typeof listings>;
       },
     ) {
-      if (librarySnapshot().revision === revision)
-        library.write("all", snapshot.refs["refs/heads/main"] ?? null, {
+      if (libraryRevision() === revision)
+        library.replace({
           ...snapshot,
           items: mergeDraftListings(snapshot.items),
         });
     },
     invalidateLibrary(updates?: readonly { ref: string; after: string }[]) {
-      const current = librarySnapshot();
-      if (
-        updates &&
-        current.snapshot &&
-        updates.every(
-          ({ ref, after }) =>
-            (current.snapshot?.refs[ref] ?? "0".repeat(40)) === after,
-        )
-      )
-        return;
-      generation.write("all", null, current.revision + 1);
-      library.stale("all");
+      if (updates && library.matches(updates)) return;
+      generation.write("all", null, libraryRevision() + 1);
+      library.stale();
     },
     recordIssues(
       eventId: string,
@@ -502,7 +444,7 @@ export function createWorkflowIndexes(storage: WorkflowStorage) {
       const draft = readDraft(workflowId);
       return draft === null ? null : draftDocument.parse(draft);
     },
-    revision: () => librarySnapshot().revision,
+    revision: libraryRevision,
     publish: (value, epoch, refs, publisher) => {
       indexes.recordBackgroundPublication(
         {

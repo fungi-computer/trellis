@@ -1,5 +1,15 @@
 # @fungi.computer/trellis
 
+## 0.31.2
+
+### Patch Changes
+
+- Changes since 0.31.1:
+
+  - fix(trellis): rebuild incompatible read copies on store open
+  - fix(trellis): decode listings with the maintained item schema
+  - fix(apps): index gallery reads and split workflow library storage
+
 ## 0.31.1
 
 ### Patch Changes
