@@ -6,7 +6,7 @@ import { type AppMountState } from "@fungi.computer/agar-browser/react";
 import { Loader } from "@fungi.computer/caps/components/loader";
 import { Sigil } from "@fungi.computer/sigils";
 import { useEffect, useMemo, useState } from "react";
-import { ChromeProvider } from "./chrome.js";
+import { ChromeProvider } from "@fungi.computer/agar/react";
 import { WorkflowWorkspace } from "./workspace.js";
 import { openWorkflows } from "./workflow-client.js";
 import { appMethods } from "@fungi.computer/agar/backend";
@@ -134,7 +134,7 @@ export function WorkflowView({ app }: { app: AppRoot | null }) {
   );
   return (
     <div className="trellis">
-      <ChromeProvider navigation={app?.window.navigation}>
+      <ChromeProvider root="workspace" navigation={app?.window.navigation}>
         <div className="wf-workspace">
           {client && app ? (
             <WorkflowWorkspace

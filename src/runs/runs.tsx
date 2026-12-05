@@ -30,7 +30,7 @@ import { nodePresentation } from "../editor/graph-presentation.js";
 import type { Draft, DraftCatalog } from "../editor/draft-store.js";
 import type { WorkflowClient } from "../workflow-client.js";
 import { definitionAppIds } from "../../backend/catalog.js";
-import { useChrome } from "../chrome.js";
+import { useChrome } from "@fungi.computer/agar/react";
 import { ReviewDock } from "./review-dock.js";
 import { NodeStatus } from "./node-status.js";
 import {

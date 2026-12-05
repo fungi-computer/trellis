@@ -1,5 +1,24 @@
 # @fungi.computer/trellis
 
+## 0.31.0
+
+### Minor Changes
+
+- Changes since 0.30.21:
+
+  - fix(bonsai): keep review commands safe and repository tabs contained
+  - feat(bonsai): share window chrome with Trellis and move review commands into
+    it
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/agar@0.34.0
+  - @fungi.computer/agar-browser@0.0.2
+  - @fungi.computer/braid@0.6.37
+  - @fungi.computer/workflows-wire@0.7.38
+  - @fungi.computer/shiitake-extensions@0.17.2
+
 ## 0.30.21
 
 ### Patch Changes

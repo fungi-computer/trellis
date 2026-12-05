@@ -19,7 +19,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@fungi.computer/caps/components/tabs";
-import { useChrome, type ChromeCrumb } from "./chrome.js";
+import { useChrome, type ChromeCrumb } from "@fungi.computer/agar/react";
 import { WorkflowEditor } from "./editor/editor.js";
 import {
   AskAgent,

@@ -61,7 +61,7 @@ import {
 } from "./step-catalog.js";
 import { versionRelativeTime } from "../history/relative-time.js";
 import { CatalogLoadingProvider } from "./catalog-loading.js";
-import { useChrome, type ChromeParts } from "../chrome.js";
+import { useChrome, type ChromeParts } from "@fungi.computer/agar/react";
 import { loadCauseWords } from "./load-cause.js";
 import "./editor.css";
 

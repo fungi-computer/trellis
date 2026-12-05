@@ -29,7 +29,7 @@ import type {
 } from "@fungi.computer/workflows-wire";
 import { chatKey } from "../runs/run-workflow.js";
 import type { WorkflowDefinition } from "@fungi.computer/braid";
-import { useChrome } from "../chrome.js";
+import { useChrome } from "@fungi.computer/agar/react";
 import type { DraftStore } from "../editor/draft-store.js";
 
 /** Presentation port for the selected Workflow's currently declared triggers. */

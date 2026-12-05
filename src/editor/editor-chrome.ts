@@ -1,4 +1,4 @@
-import type { ChromeCommand, ChromeParts } from "../chrome.js";
+import type { ChromeCommand, ChromeParts } from "@fungi.computer/agar/react";
 
 /*
  * What the editor puts in the window header: the commands, and the status in

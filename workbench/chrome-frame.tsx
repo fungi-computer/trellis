@@ -1,6 +1,6 @@
 import { useAppHeaderRef } from "@fungi.computer/caps/components/app-header";
 import { useState, type ReactNode } from "react";
-import { ChromeProvider } from "../src/chrome.js";
+import { ChromeProvider } from "@fungi.computer/agar/react";
 import { createProofHost } from "./proof-host.js";
 
 /** The window header the host draws, around an App part that publishes to it. */
@@ -22,7 +22,7 @@ export function ChromeFrame({
   const [own] = useState(createProofHost);
   const host = given ?? own;
   return (
-    <ChromeProvider navigation={host.navigation}>
+    <ChromeProvider root="workspace" navigation={host.navigation}>
       {headerless ? null : pinned ? (
         <div ref={headerRef}>
           <host.ProofHeader />
