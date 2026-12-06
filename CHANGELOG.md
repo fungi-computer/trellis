@@ -1,5 +1,23 @@
 # @fungi.computer/trellis
 
+## 0.31.12
+
+### Patch Changes
+
+- Changes since 0.31.11:
+
+  - fix(prints): bind a delete to the Computer the person saw
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.36.0
+  - @fungi.computer/puffball@0.22.0
+  - @fungi.computer/shiitake-extensions@0.17.9
+  - @fungi.computer/agar-browser@0.1.1
+  - @fungi.computer/braid@0.6.41
+  - @fungi.computer/workflows-wire@0.7.42
+
 ## 0.31.11
 
 ### Patch Changes
