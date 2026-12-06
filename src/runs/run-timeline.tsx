@@ -1,5 +1,7 @@
+import { workflowFailureMessage } from "../editor/load-cause.js";
+import { useRunNotice } from "./run-notice.js";
 import "./run-timeline.css";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { Button } from "@fungi.computer/caps/components/button";
 import { Disclosure } from "@fungi.computer/caps/components/disclosure";
@@ -75,7 +77,12 @@ function Step({
   readMedia?: ReadMedia | undefined;
   openIn?: OpenInApp | undefined;
 }) {
+  const notify = useRunNotice();
   const [openError, setOpenError] = useState<Error | null>(null);
+  useEffect(() => {
+    if (openError) return notify(openError.message);
+    return undefined;
+  }, [openError, notify]);
   const target = item.open;
   return (
     <li className="wf-step" data-state={item.state}>
@@ -130,8 +137,10 @@ function Step({
               openIn?.(target.appId, target.params).catch((cause: unknown) => {
                 setOpenError(
                   new Error(
-                    `Could not open ${item.app?.displayName ?? "the App"}.`,
-                    { cause },
+                    workflowFailureMessage(
+                      `Could not open ${item.app?.displayName ?? "the App"}`,
+                      cause,
+                    ),
                   ),
                 );
               });
@@ -141,7 +150,6 @@ function Step({
           </Button>
         )}
       </div>
-      {openError === null ? null : <p role="alert">{openError.message}</p>}
     </li>
   );
 }

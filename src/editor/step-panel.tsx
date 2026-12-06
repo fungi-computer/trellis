@@ -1,3 +1,4 @@
+import { useRunNotice } from "../runs/run-notice.js";
 import { useRef, type ReactNode } from "react";
 import { Button } from "@fungi.computer/caps/components/button";
 import {
@@ -63,7 +64,7 @@ export function StepPanel({
   meta: string;
   /** Every problem the step has, fields and all. */
   problemCount: number;
-  /** The problems no field carries, shown under the header. */
+  /** The problems no field carries, reported in the cause toast. */
   loose: readonly Issue[];
   onChange: (node: Node) => void;
   onRemove: () => void;
@@ -71,7 +72,13 @@ export function StepPanel({
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const notify = useRunNotice();
+  const message = loose.map((issue) => issue.message).join("; ");
   const jump = () => {
+    if (message) {
+      notify(message);
+      return;
+    }
     const mark = root.current?.querySelector<HTMLElement>("[data-problem]");
     if (!mark) return;
     // The value to fix, not the source picker above it.
@@ -138,17 +145,6 @@ export function StepPanel({
           </DropdownMenu>
         </div>
       </header>
-      {loose.map((issue, index) => (
-        <p
-          key={index}
-          role="alert"
-          tabIndex={-1}
-          className="wf-step-problem"
-          data-problem
-        >
-          {issue.message}
-        </p>
-      ))}
       {children}
       {node.kind === "app" ? (
         <FieldSet

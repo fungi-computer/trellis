@@ -1,3 +1,4 @@
+import { Toaster } from "@fungi.computer/caps/components/toaster";
 import {
   CenteredCard,
   CardContent,
@@ -15,6 +16,7 @@ export function Run() {
   return (
     <CenteredCard>
       <CardContent>
+        <Toaster />
         <h1>Run Storyboard</h1>
         <p role="note">Local UI fixture · no Workflow executes.</p>
         {started ? (
@@ -83,6 +85,7 @@ export function UnionInput() {
   return (
     <CenteredCard>
       <CardContent>
+        <Toaster />
         <h1>Run with a custom input</h1>
         <p role="note">Local UI fixture · no Workflow executes.</p>
         <RunWorkflow
@@ -115,6 +118,7 @@ export function NumericInput() {
   return (
     <CenteredCard>
       <CardContent>
+        <Toaster />
         <h1>Run with a number</h1>
         <p role="note">Local UI fixture · no Workflow executes.</p>
         <RunWorkflow

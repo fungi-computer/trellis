@@ -1,5 +1,19 @@
 # @fungi.computer/trellis
 
+## 0.31.6
+
+### Patch Changes
+
+- Changes since 0.31.5:
+
+  - fix(trellis): ship the shared run failure formatter
+  - fix(trellis): report editing problems through their control
+  - fix(trellis): retain pending publication status beside cause toasts
+  - fix(trellis): omit absent toast options for strict consumers
+  - fix(trellis): share run again and editor cause toasts
+  - fix(trellis): finish cause toasts across run views
+  - fix(trellis): name run-start transport failures
+
 ## 0.31.5
 
 ### Patch Changes

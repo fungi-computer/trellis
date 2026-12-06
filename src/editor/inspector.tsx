@@ -532,11 +532,8 @@ function ControlFields({
         </>
       );
     case "app":
-      return (
-        <p role="alert">
-          This App method is no longer in the installed catalog.
-        </p>
-      );
+      // The Problems control owns missing-method and catalog validation details.
+      return null;
     case "review":
       return null;
   }

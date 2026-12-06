@@ -1,3 +1,4 @@
+import { useRunNotice } from "../runs/run-notice.js";
 import { Button } from "@fungi.computer/caps/components/button";
 import { SearchInput } from "@fungi.computer/caps/components/input";
 import { useOverlayRoot } from "@fungi.computer/caps/components/overlay-root";
@@ -294,6 +295,8 @@ export function PinMismatch({
   onOffer: (offer: MismatchOffer) => void;
   onClose: () => void;
 }) {
+  const notify = useRunNotice();
+  useEffect(() => notify(message), [message, notify]);
   return (
     <Anchored at={at} onClose={onClose}>
       <Popover
@@ -303,9 +306,6 @@ export function PinMismatch({
         role="alertdialog"
         aria-label="This wire does not fit"
       >
-        <p role="alert" className="wf-mismatch-message">
-          {message}
-        </p>
         {offers.map((offer) => (
           <Button
             key={offer.kind}

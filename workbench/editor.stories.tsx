@@ -7,7 +7,7 @@ import * as S from "effect/Schema";
 import { catalogSchema, workflowDefinitionSchema } from "@fungi.computer/braid";
 import type { ToastAction } from "../src/agent/ask-agent.js";
 import { WorkflowEditor } from "../src/editor/editor.js";
-import { ChromeFrame } from "./chrome-frame.js";
+import { EditorFrame as ChromeFrame } from "./editor-frame.js";
 import { memoryDraftStore, emptyDraft } from "../src/editor/draft-store.js";
 import { rowDraftStore } from "../src/editor/row-draft-store.js";
 import { workflowClient } from "../src/workflow-client.js";

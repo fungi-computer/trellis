@@ -3,19 +3,23 @@ import { workflowRunRequestIds } from "@fungi.computer/workflows-wire";
 import * as z from "zod";
 import { field, SchemaForm } from "@fungi.computer/caps/form";
 import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
-import { FailureLine } from "@fungi.computer/caps/components/failure-line";
+import { useRunNotice, type RunNotify } from "./run-notice.js";
 import {
-  workflowDefinitionSchema,
+  LoadFailure,
+  workflowRefusal,
+  workflowFailureMessage,
+} from "../editor/load-cause.js";
+import {
   parseProjection,
   type PortSchema,
   type WorkflowDefinition,
 } from "@fungi.computer/braid";
-import * as S from "effect/Schema";
 import { workflowInputField } from "./input-form.js";
 import { humanTitle } from "../editor/human-title.js";
 import type { WorkflowClient } from "../workflow-client.js";
 import type { RunStatus } from "./run-state.js";
 export function RunWorkflow({
+  notify: suppliedNotify,
   client,
   workflowId,
   version,
@@ -24,6 +28,7 @@ export function RunWorkflow({
   autoRun = false,
   onRun,
 }: {
+  notify?: RunNotify;
   client: WorkflowClient;
   workflowId: string;
   version: number | undefined;
@@ -35,6 +40,8 @@ export function RunWorkflow({
   autoRun?: boolean;
   onRun: (id: string) => void;
 }) {
+  const contextNotify = useRunNotice();
+  const notify = suppliedNotify ?? contextNotify;
   const request = useRef<{ key: string; id: string } | null>(null);
   const form = useRef<HTMLDivElement>(null);
   const autoSubmitted = useRef(false);
@@ -47,7 +54,26 @@ export function RunWorkflow({
     chats: Awaited<ReturnType<WorkflowClient["chatChoices"]>>;
   } | null>(null);
   const [error, setError] = useState<Error | null>(null);
+  const [startError, setStartError] = useState<Error | null>(null);
+  useEffect(() => {
+    if (startError) return notify(startError.message);
+    return undefined;
+  }, [startError, notify]);
+  useEffect(() => {
+    if (ready?.chats.kind === "unavailable")
+      return notify(
+        workflowFailureMessage("Chats could not be loaded", ready.chats.cause),
+      );
+    return undefined;
+  }, [ready, notify]);
   const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (error)
+      return notify(error.message, () => {
+        setAttempt((value) => value + 1);
+      });
+    return undefined;
+  }, [error, notify]);
   useEffect(() => {
     if (!autoRun || !ready || autoSubmitted.current) return;
     const input = workflowInputField(ready.input);
@@ -80,22 +106,31 @@ export function RunWorkflow({
       .then(async ([versions, { apps }, chats]) => {
         const chosen = versions.find((item) => item.version === version);
         if (testRevision === undefined && !chosen)
-          throw new Error("Version missing");
+          throw new LoadFailure({ kind: "not-found", subject: "version" });
         const doc = await client.loadWorkflow(
           workflowId,
           chosen ? { commit: chosen.commit } : "draft",
         );
-        if (!doc) throw new Error("Version missing");
-        const definition = S.decodeUnknownSync(workflowDefinitionSchema)(
-          doc.definition,
-        );
-        const input = parseProjection(definition.input);
+        if (!doc)
+          throw new LoadFailure({ kind: "not-found", subject: "version" });
+        const definition = doc.definition;
+        let input: PortSchema;
+        try {
+          input = parseProjection(definition.input);
+        } catch (cause) {
+          throw new LoadFailure(
+            { kind: "decode", subject: "workflow" },
+            { cause },
+          );
+        }
         if (active) setReady({ definition, input, apps, chats });
       })
       .catch((cause: unknown) => {
         if (active)
           setError(
-            new Error("The published workflow could not be loaded.", { cause }),
+            new Error(
+              workflowFailureMessage("The workflow could not be loaded", cause),
+            ),
           );
       });
     return () => {
@@ -111,15 +146,7 @@ export function RunWorkflow({
         : undefined;
   if (target === undefined)
     return <p>Publish a version before running this workflow.</p>;
-  if (error)
-    return (
-      <FailureLine
-        message={error.message}
-        onRetry={() => {
-          setAttempt((value) => value + 1);
-        }}
-      />
-    );
+  if (error) return null;
   if (!ready) return <LoadingState message="Loading published workflow…" />;
   const bindings = Object.entries(ready.definition.apps);
   const bindingFields: Record<string, z.ZodString> = {};
@@ -180,9 +207,6 @@ export function RunWorkflow({
   ]);
   return (
     <div ref={form} className="grid gap-sm">
-      {ready.chats.kind === "unavailable" ? (
-        <p>Chats could not be loaded, so this run cannot report to a chat.</p>
-      ) : null}
       <SchemaForm
         schema={schema}
         defaultValues={defaults}
@@ -194,6 +218,7 @@ export function RunWorkflow({
         }
         aria-label="Run workflow"
         onSubmit={async (values, raw) => {
+          setStartError(null);
           const selectedBindings = Object.fromEntries(
             bindings.map(([alias]) => [alias, raw[`binding_${alias}`]]),
           );
@@ -240,12 +265,14 @@ export function RunWorkflow({
                     expectedRevision: target.revision,
                     allowWrites: allowWrites.current,
                   });
-            if ("kind" in result && result.kind === "draft_conflict")
-              return {
-                kind: "refused",
-                error:
+            if ("kind" in result && result.kind === "draft_conflict") {
+              setStartError(
+                new Error(
                   "The draft changed after this run. Open the editor, then test it again.",
-              };
+                ),
+              );
+              return { kind: "refused" };
+            }
             if (
               "kind" in result &&
               result.kind === "writes_need_confirmation"
@@ -263,20 +290,35 @@ export function RunWorkflow({
               onRun(result.runId);
               return;
             }
-            return {
-              kind: "refused",
-              error:
-                "error" in result
-                  ? result.error
-                  : result.kind === "invalid"
-                    ? result.issues.map((issue) => issue.message).join("; ")
-                    : "Run identity conflict.",
-            };
-          } catch {
-            return {
-              kind: "refused",
-              error: "Could not start the workflow. Try again.",
-            };
+            if ("error" in result) {
+              setStartError(
+                new Error(
+                  workflowFailureMessage(
+                    "The workflow could not start",
+                    workflowRefusal(result.error, "workflow"),
+                  ),
+                ),
+              );
+              return { kind: "refused" };
+            }
+            if (result.kind === "invalid")
+              return {
+                kind: "refused",
+                error: result.issues.map((issue) => issue.message).join("; "),
+              };
+            setStartError(
+              new Error(
+                "This request id was already used for a different run. Start a new run instead.",
+              ),
+            );
+            return { kind: "refused" };
+          } catch (cause) {
+            setStartError(
+              new Error(
+                workflowFailureMessage("The workflow could not start", cause),
+              ),
+            );
+            return { kind: "refused" };
           }
         }}
       />

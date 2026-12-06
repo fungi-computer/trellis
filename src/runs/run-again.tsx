@@ -10,6 +10,7 @@ import {
 import { Button } from "@fungi.computer/caps/components/button";
 import type { WorkflowRunListItem } from "@fungi.computer/workflows-wire";
 import type { WorkflowClient } from "../workflow-client.js";
+import type { RunNotify } from "./run-notice.js";
 import { RunWorkflow } from "./run-workflow.js";
 import type { RunStatus } from "./run-state.js";
 
@@ -20,12 +21,14 @@ import type { RunStatus } from "./run-state.js";
  * Apps are chosen again at the start, as they are for any run.
  */
 export function RunAgain({
+  notify,
   client,
   item,
   input,
   draftRevision,
   onRun,
 }: {
+  notify: RunNotify;
   client: WorkflowClient;
   item: WorkflowRunListItem;
   input: RunStatus["input"];
@@ -54,17 +57,20 @@ export function RunAgain({
               : ", with the same inputs. Check them, then start it."}
           </DialogDescription>
         </DialogHeader>
-        <RunWorkflow
-          client={client}
-          workflowId={item.workflowId}
-          version={version ?? undefined}
-          testRevision={isTest ? draftRevision : undefined}
-          input={input ?? undefined}
-          onRun={(runId) => {
-            setOpen(false);
-            onRun(runId);
-          }}
-        />
+        {open ? (
+          <RunWorkflow
+            notify={notify}
+            client={client}
+            workflowId={item.workflowId}
+            version={version ?? undefined}
+            testRevision={isTest ? draftRevision : undefined}
+            input={input ?? undefined}
+            onRun={(runId) => {
+              setOpen(false);
+              onRun(runId);
+            }}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   );

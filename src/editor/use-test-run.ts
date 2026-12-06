@@ -12,6 +12,7 @@ import { testScope } from "../../backend/test-scope.js";
 import { workflowInputField } from "../runs/input-form.js";
 import { runSteps } from "../runs/run-state.js";
 import { useRun } from "../runs/use-run.js";
+import { workflowFailureMessage } from "./load-cause.js";
 import type { WorkflowClient } from "../workflow-client.js";
 
 /** Where a test runs: the Workflow's client and the draft being edited. */
@@ -66,14 +67,19 @@ export function useTestRun({
   target,
   definition,
   revision,
+  notify,
 }: {
   /** Absent where the host cannot run tests (a read-only or embedded editor). */
   target: TestTarget | undefined;
+  /** Where the editor reports transport failures once. */
+  notify: (message: string) => void;
   /** The draft on screen; the test runs the saved copy of it. */
   definition: WorkflowDefinition | undefined;
   /** The saved revision of that draft; unknown until it has loaded. */
   revision: number | undefined;
 }) {
+  const reporter = useRef(notify);
+  reporter.current = notify;
   const [phase, setPhase] = useState<TestPhase>(idle);
   const setNotice = useCallback((message: string) => {
     setPhase({ kind: "notice", message });
@@ -172,8 +178,14 @@ export function useTestRun({
         else setNotice("This test was already started with different choices.");
       } catch (cause) {
         console.error("Workflow test failed to start", cause);
-        if (mine === attempt.current)
-          setNotice("The test could not start. Try again.");
+        if (mine === attempt.current) {
+          setPhase(idle);
+          const message = workflowFailureMessage(
+            "The test could not start",
+            cause,
+          );
+          reporter.current(message);
+        }
       }
     },
     [target, definition, revision, setNotice],

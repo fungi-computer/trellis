@@ -3,7 +3,7 @@ import * as z from "zod";
 import { WorkflowEditor } from "../src/editor/editor.js";
 import { memoryDraftStore } from "../src/editor/draft-store.js";
 import { workflowClient } from "../src/workflow-client.js";
-import { ChromeFrame } from "./chrome-frame.js";
+import { EditorFrame as ChromeFrame } from "./editor-frame.js";
 import { createProofHost } from "./proof-host.js";
 import {
   coverTest,

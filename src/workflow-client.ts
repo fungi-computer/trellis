@@ -36,7 +36,11 @@ import {
 } from "../shared/ask-agent.js";
 import type { createWorkflowShare } from "../backend/share.js";
 import type { Draft } from "./editor/draft-store.js";
-import { LoadFailure, type LoadCause } from "./editor/load-cause.js";
+import {
+  LoadFailure,
+  workflowRefusal,
+  type LoadCause,
+} from "./editor/load-cause.js";
 import { runStatusSchema } from "./runs/run-state.js";
 
 /** Access never granted, or granted and since changed: both are missing access. */
@@ -128,16 +132,18 @@ export function workflowClient(
     let doc = await call(
       "loadWorkflow",
       { workflowId, at },
-      contract.documentRead,
+      z.union([contract.documentRead, z.object({ error: z.string() })]),
     );
+    if (doc && "error" in doc) throw workflowRefusal(doc.error, "workflow");
     if (doc && "kind" in doc) {
       if (at === "draft") throw new LoadFailure({ kind: "rebuilding" });
       await rebuild({ workflowId, at });
       doc = await call(
         "loadWorkflow",
         { workflowId, at },
-        contract.documentRead,
+        z.union([contract.documentRead, z.object({ error: z.string() })]),
       );
+      if (doc && "error" in doc) throw workflowRefusal(doc.error, "workflow");
     }
     if (doc && "kind" in doc) throw new LoadFailure({ kind: "rebuilding" });
     if (!doc) return null;
@@ -409,26 +415,32 @@ export function workflowClient(
         { workflowId, toCommit, expectedRevision },
         contract.saveReply,
       ),
-    listRuns: (workflowId?: string) =>
-      call(
+    async listRuns(workflowId?: string) {
+      const result = await call(
         "listRuns",
         workflowId ? { workflowId } : {},
-        z.array(runListItemSchema).max(50),
-      ),
+        z.union([
+          z.array(runListItemSchema).max(50),
+          z.object({ error: z.string() }),
+        ]),
+      );
+      if ("error" in result) throw workflowRefusal(result.error);
+      return result;
+    },
     /** Who the Runs UI is showing to, so it can tell "You" from a teammate. */
     viewerId: () => call("viewerId", {}, viewerReplySchema),
-    cancel: (runId: string) => call("cancel", { runId }, cancelReplySchema),
+    async cancel(runId: string) {
+      const result = await call("cancel", { runId }, cancelReplySchema);
+      if ("error" in result) throw workflowRefusal(result.error);
+      return result;
+    },
     async runStatus(runId: string) {
       const result = await call(
         "runStatus",
         { runId },
         z.union([runStatusSchema, z.object({ error: z.string() })]),
       );
-      if (!("runId" in result)) {
-        if (result.error === "not_found")
-          throw new LoadFailure({ kind: "not-found", subject: "run" });
-        throw new Error(result.error);
-      }
+      if (!("runId" in result)) throw workflowRefusal(result.error);
       return result;
     },
     answerReview: async (input: {

@@ -1,6 +1,6 @@
 {
   "name": "@fungi.computer/trellis",
-  "version": "0.31.5",
+  "version": "0.31.6",
   "scripts": {
     "build": "vite build && tsc -p backend/tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p backend/tsconfig.json --noEmit",
@@ -188,6 +188,7 @@
     "shared",
     "src/runs",
     "src/editor/human-title.ts",
+    "src/editor/load-cause.ts",
     "src/history/relative-time.ts",
     "templates/bonsai-build-on-merge.json",
     "README.md",

@@ -1,9 +1,10 @@
+import { workflowFailureMessage } from "../editor/load-cause.js";
 import * as S from "effect/Schema";
 import { fillReviewText, reviewAnswerSchema } from "@fungi.computer/braid";
 import { Input } from "@fungi.computer/caps/components/input";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@fungi.computer/caps/components/button";
-import { FailureLine } from "@fungi.computer/caps/components/failure-line";
+import { useRunNotice } from "./run-notice.js";
 import type { WorkflowClient } from "../workflow-client.js";
 import { stepPosition, type Review } from "./run-state.js";
 import { OutputPreview, type ReadMedia } from "./output-preview.js";
@@ -29,9 +30,14 @@ export function ReviewDock({
   answerReview: WorkflowClient["answerReview"];
   onAnswered: () => void;
 }) {
+  const notify = useRunNotice();
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<Error | null>(null);
+  useEffect(() => {
+    if (error) return notify(error.message, onAnswered);
+    return undefined;
+  }, [error, notify, onAnswered]);
   async function answer(answer: typeof reviewAnswerSchema.Type) {
     const decoded = S.decodeUnknownOption(reviewAnswerSchema)(answer, {
       onExcessProperty: "error",
@@ -67,7 +73,11 @@ export function ReviewDock({
           ),
         );
     } catch (cause) {
-      setError(new Error("Could not send your answer. Try again.", { cause }));
+      setError(
+        new Error(
+          workflowFailureMessage("Review answer could not be sent", cause),
+        ),
+      );
     } finally {
       setSending(false);
     }
@@ -154,16 +164,6 @@ export function ReviewDock({
           />
         ) : null}
         <p className="wf-dock-foot wf-muted">Only a person can answer.</p>
-        {error ? (
-          <FailureLine
-            message={error.message}
-            onRetry={onAnswered}
-            retryLabel="Refresh run"
-            onDismiss={() => {
-              setError(null);
-            }}
-          />
-        ) : null}
       </div>
     </section>
   );

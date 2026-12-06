@@ -1,3 +1,4 @@
+import { useRecordedRunFailure } from "../runs/run-notice.js";
 import { useState } from "react";
 import * as z from "zod";
 import { Button } from "@fungi.computer/caps/components/button";
@@ -173,6 +174,7 @@ export function TestRunPanel({
   readMedia?: ReadMedia;
 }) {
   const run = test.run;
+  useRecordedRunFailure(run);
   const pending = (run?.outcome === "active" ? run.reviews : []).filter(
     (review) => review.status === "pending",
   );

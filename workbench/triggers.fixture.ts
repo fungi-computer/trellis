@@ -87,6 +87,7 @@ export function triggerUiFixture(input?: Draft["definition"]["input"]) {
   };
   const client = workflowClient({
     call: (method) => {
+      if (method === "listChats") return Promise.resolve({ chats: [] });
       if (method === "listVersions")
         return Promise.resolve([
           {

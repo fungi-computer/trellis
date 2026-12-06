@@ -1,3 +1,8 @@
+import {
+  RunNoticeContext,
+  useRunNotice,
+  type RunNotify,
+} from "../runs/run-notice.js";
 import { useAppHeaderRef } from "@fungi.computer/caps/components/app-header";
 import {
   describeAppError,
@@ -6,9 +11,7 @@ import {
 import type { HostUi } from "@fungi.computer/agar";
 import { FieldSet } from "@fungi.computer/caps/components/field";
 import { Button } from "@fungi.computer/caps/components/button";
-import { Surface } from "@fungi.computer/caps/components/surface";
 import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
-import { FailureLine } from "@fungi.computer/caps/components/failure-line";
 import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import { validate, type Catalog, type PortRef } from "@fungi.computer/braid";
 import {
@@ -62,7 +65,7 @@ import {
 import { versionRelativeTime } from "../history/relative-time.js";
 import { CatalogLoadingProvider } from "./catalog-loading.js";
 import { useChrome, type ChromeParts } from "@fungi.computer/agar/react";
-import { loadCauseWords } from "./load-cause.js";
+import { loadCauseWords, workflowFailureMessage } from "./load-cause.js";
 import "./editor.css";
 
 export type WorkflowEditorProps = {
@@ -109,7 +112,6 @@ function Editor({
   active,
   test: testTarget,
   readMedia,
-  notify,
   offer,
   permissions,
   agentNames,
@@ -117,11 +119,13 @@ function Editor({
 }: WorkflowEditorProps) {
   const headerRef = useAppHeaderRef();
   const state = useDraft(store);
-  // An undo that fails says why in one toast; without a host it stays a line.
+  const reportFailure = useRunNotice();
+  // The host and standalone editor share the same cause-toast owner.
   const { restoreError } = state;
   useEffect(() => {
-    if (restoreError && notify) notify(restoreError);
-  }, [restoreError, notify]);
+    if (restoreError) return reportFailure(restoreError);
+    return undefined;
+  }, [restoreError, reportFailure]);
   // A catalog that will not load stays one toast with Retry until it loads or
   // is dismissed; the header's status keeps saying so after.
   const { catalogError } = state;
@@ -134,8 +138,8 @@ function Editor({
   const permissionOpen = useRef(false);
   const [approving, setApproving] = useState(false);
   const dismissOffer = useRef<(() => void) | null>(null);
-  const hostRef = useRef({ permissions, notify });
-  hostRef.current = { permissions, notify };
+  const hostRef = useRef({ permissions, notify: reportFailure });
+  hostRef.current = { permissions, notify: reportFailure };
   const approveAccess = useCallback(() => {
     const { permissions: host, notify: tell } = hostRef.current;
     if (!host || permissionOpen.current) return;
@@ -148,9 +152,7 @@ function Editor({
         if (outcome !== "declined") refreshCatalog.current();
       })
       .catch((cause: unknown) => {
-        tell?.(
-          typedFailureMessage("App permissions could not be opened", cause),
-        );
+        tell(typedFailureMessage("App permissions could not be opened", cause));
       })
       .finally(() => {
         permissionOpen.current = false;
@@ -159,9 +161,18 @@ function Editor({
   }, []);
   const canApproveAccess = needsAccess && permissions !== undefined;
   useEffect(() => {
-    if (catalogError === null || !offer) return undefined;
+    if (catalogError === null) return undefined;
     const message = `App catalog could not be loaded: ${loadCauseWords(catalogError)} Your draft is still available.`;
     // Missing access is fixed by granting it; every other cause only retries.
+    if (!offer)
+      return reportFailure(
+        message,
+        canApproveAccess
+          ? approveAccess
+          : () => {
+              refreshCatalog.current();
+            },
+      );
     const clear = canApproveAccess
       ? offer(message, {
           label: "Approve access",
@@ -180,8 +191,9 @@ function Editor({
       dismissOffer.current = null;
       clear();
     };
-  }, [approveAccess, canApproveAccess, catalogError, offer]);
+  }, [approveAccess, canApproveAccess, catalogError, offer, reportFailure]);
   const test = useTestRun({
+    notify: reportFailure,
     target: testTarget,
     definition: state.document?.draft.definition,
     revision: state.document?.revision,
@@ -235,6 +247,66 @@ function Editor({
   const draft = readOnly ? state.published?.draft : state.draft;
   const loading = !draft || !document;
   const failed = state.error !== null || state.versionError !== null;
+  const actions = useRef(state);
+  actions.current = state;
+  const readCause = loading ? (state.versionError ?? state.error) : null;
+  useEffect(() => {
+    if (!readCause) return undefined;
+    return reportFailure(
+      `Workflow could not be loaded: ${loadCauseWords(readCause)}`,
+      () => {
+        if (actions.current.version !== undefined)
+          actions.current.setVersion(undefined);
+        else actions.current.reload();
+      },
+    );
+  }, [readCause, reportFailure]);
+  const historyCause = state.historyError;
+  useEffect(() => {
+    if (!historyCause) return undefined;
+    return reportFailure(
+      workflowFailureMessage(
+        "Version history could not be loaded",
+        historyCause,
+      ),
+    );
+  }, [historyCause, reportFailure]);
+  const conflict = state.conflict || state.remoteChange !== null;
+  const saveCause = !loading ? state.error : null;
+  useEffect(() => {
+    if (restoreError) return undefined;
+    if (conflict) {
+      const message = `${state.remoteChange?.by === "agent" ? "An Agent changed this draft" : "This draft changed elsewhere"}. Your edits are still in this window; discard your local edits to open the latest draft.`;
+      if (offer)
+        return offer(message, {
+          label: "Discard local edits and reload",
+          persistent: true,
+          onSelect: () => {
+            actions.current.reload();
+          },
+        });
+      return reportFailure(message);
+    }
+    if (saveCause)
+      return reportFailure(
+        `Draft could not be saved: ${loadCauseWords(saveCause)} Your edits remain in this window.`,
+        () => {
+          actions.current.retrySave();
+        },
+      );
+    return undefined;
+  }, [
+    conflict,
+    state.remoteChange?.by,
+    saveCause,
+    restoreError,
+    reportFailure,
+    offer,
+  ]);
+  useEffect(() => {
+    if (publishError && !publicationPaused) return reportFailure(publishError);
+    return undefined;
+  }, [publishError, publicationPaused, reportFailure]);
   const [slow, setSlow] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   useEffect(() => {
@@ -324,18 +396,7 @@ function Editor({
     return (
       <main className="wf-pane-body">
         <ChromeSlot active={active} parts={navigation} />
-        {failed ? (
-          <FailureLine
-            message={`Workflow could not be loaded: ${loadCauseWords(state.error ?? state.versionError ?? { kind: "unexpected" })}`}
-            retryLabel={readOnly ? "Return to draft" : "Retry"}
-            onRetry={() => {
-              if (readOnly) state.setVersion(undefined);
-              else state.reload();
-            }}
-          />
-        ) : (
-          <LoadingState message="Loading workflow…" />
-        )}
+        {failed ? null : <LoadingState message="Loading workflow…" />}
         {!failed && slow ? (
           <p role="status">
             Loading this workflow is taking longer than usual. You can keep
@@ -603,9 +664,9 @@ function Editor({
         <ChromeSlot active={active} parts={chromeParts} />
         {notes ? (
           <header className="wf-bar" ref={headerRef}>
-            {state.historyError ? (
-              <p role="alert" className="wf-bar-note">
-                Version history could not be loaded.
+            {publicationPaused && publishError ? (
+              <p role="status" className="wf-bar-note">
+                {publishError}
               </p>
             ) : null}
             {readOnly && store.restore && confirmRestore ? (
@@ -637,19 +698,6 @@ function Editor({
             {state.restoreNotice ? (
               <p role="status" className="wf-bar-note">
                 {state.restoreNotice}
-              </p>
-            ) : null}
-            {state.restoreError && !notify ? (
-              <p role="alert" className="wf-bar-note">
-                {state.restoreError}
-              </p>
-            ) : null}
-            {publishError ? (
-              <p
-                role={publicationPaused ? "status" : "alert"}
-                className="wf-bar-note"
-              >
-                {publishError}
               </p>
             ) : null}
             {publishedVersion !== null &&
@@ -857,30 +905,14 @@ function Editor({
             }}
           />
         ) : null}
-        {state.error || state.conflict || state.remoteChange ? (
-          <Surface
-            role="alert"
-            placement="embedded"
-            size="sm"
-            className="wf-refusal"
+        {conflict && !offer ? (
+          <Button
+            variant="ghost"
+            disabled={state.saving}
+            onClick={state.reload}
           >
-            {state.conflict || state.remoteChange
-              ? `${state.remoteChange?.by === "agent" ? "An Agent changed this draft" : "This draft changed elsewhere"}. Your edits are still in this window; discard your local edits to open the latest draft.`
-              : "Draft could not be saved. Your edits remain in this window."}
-            {state.conflict || state.remoteChange ? (
-              <Button
-                variant="ghost"
-                disabled={state.saving}
-                onClick={state.reload}
-              >
-                Discard local edits and reload
-              </Button>
-            ) : state.error ? (
-              <Button variant="ghost" onClick={state.retrySave}>
-                Retry save
-              </Button>
-            ) : null}
-          </Surface>
+            Discard local edits and reload
+          </Button>
         ) : null}
       </CatalogLoadingProvider>
     </main>
@@ -888,9 +920,29 @@ function Editor({
 }
 
 export function WorkflowEditor(props: WorkflowEditorProps) {
+  const inherited = useRunNotice();
+  const { notify, offer } = props;
+  const report = useCallback<RunNotify>(
+    (message, retry) => {
+      if (retry && offer)
+        return offer(message, {
+          label: "Retry",
+          onSelect: retry,
+          persistent: true,
+        });
+      if (notify) {
+        notify(message);
+        return undefined;
+      }
+      return inherited(message, retry);
+    },
+    [notify, offer, inherited],
+  );
   return (
-    <ReactFlowProvider>
-      <Editor {...props} />
-    </ReactFlowProvider>
+    <RunNoticeContext.Provider value={report}>
+      <ReactFlowProvider>
+        <Editor {...props} />
+      </ReactFlowProvider>
+    </RunNoticeContext.Provider>
   );
 }

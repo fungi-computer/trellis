@@ -1,4 +1,5 @@
-import { Toaster, toast } from "@fungi.computer/caps/components/toaster";
+import { toastRunFailure } from "../src/runs/run-notice.js";
+import { Toaster } from "@fungi.computer/caps/components/toaster";
 import { useMemo } from "react";
 import * as z from "zod";
 import { workflowClient } from "../src/workflow-client.js";
@@ -211,15 +212,7 @@ function RunStage({
     >
       <Toaster />
       <Runs
-        notify={(message, retry) => {
-          const id = toast.error(message, {
-            duration: retry ? Infinity : undefined,
-            action: retry ? { label: "Retry", onClick: retry } : undefined,
-          });
-          return () => {
-            toast.dismiss(id);
-          };
-        }}
+        notify={toastRunFailure}
         client={client}
         workflowId={workflowId}
         selectedRun={selected}

@@ -1,3 +1,5 @@
+import { workflowFailureMessage } from "../editor/load-cause.js";
+import { outputErrorText, useRunNotice } from "./run-notice.js";
 import * as z from "zod";
 import { useEffect, useState } from "react";
 import type { Json } from "@fungi.computer/braid";
@@ -11,15 +13,14 @@ const mediaSchema = z.object({
   destination: z.object({ path: z.string().startsWith("/").min(2).max(4096) }),
   format: z.enum(["png", "jpeg", "gif", "webp", "mp4"]),
 });
-const messageSchema = z.object({ message: z.string() });
 
 /** Read one Computer file through the admitted reader into an object URL while mounted. */
 function useMediaPreview(path: string | undefined, readMedia?: ReadMedia) {
   const [preview, setPreview] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<{ cause: unknown } | null>(null);
   useEffect(() => {
     setPreview(null);
-    setFailed(false);
+    setFailure(null);
     if (!path || !readMedia) return;
     const controller = new AbortController();
     let url: string | undefined;
@@ -29,8 +30,8 @@ function useMediaPreview(path: string | undefined, readMedia?: ReadMedia) {
         url = URL.createObjectURL(blob);
         setPreview(url);
       },
-      () => {
-        if (!controller.signal.aborted) setFailed(true);
+      (cause: unknown) => {
+        if (!controller.signal.aborted) setFailure({ cause });
       },
     );
     return () => {
@@ -38,7 +39,7 @@ function useMediaPreview(path: string | undefined, readMedia?: ReadMedia) {
       if (url) URL.revokeObjectURL(url);
     };
   }, [path, readMedia]);
-  return { preview, failed };
+  return { preview, failure };
 }
 
 /** A small still of what a step made, for the leading edge of its timeline row. */
@@ -81,7 +82,18 @@ export function OutputPreview({
   const video = media.success
     ? media.data.format === "mp4"
     : format === "fungi:video";
-  const { preview, failed } = useMediaPreview(path, readMedia);
+  const { preview, failure } = useMediaPreview(path, readMedia);
+  const notify = useRunNotice();
+  useEffect(() => {
+    if (failure)
+      return notify(
+        workflowFailureMessage(
+          "Output preview could not be loaded",
+          failure.cause,
+        ),
+      );
+    return undefined;
+  }, [failure, notify]);
   return (
     <div className="wf-output-preview">
       {preview ? (
@@ -93,26 +105,20 @@ export function OutputPreview({
       ) : (
         <pre>{text.success ? text.data : JSON.stringify(value, null, 2)}</pre>
       )}
-      {path && !preview ? (
-        <p className="wf-muted">
-          {failed || !readMedia ? "Preview unavailable." : "Loading preview…"}
-        </p>
+      {path && readMedia && !preview && !failure ? (
+        <p className="wf-muted">Loading preview…</p>
       ) : null}
     </div>
   );
 }
-/** The words a recorded error is shown in. */
-export function outputErrorText(error: Json) {
-  const message = messageSchema.safeParse(error);
-  const text = z.string().safeParse(error);
-  return message.success
-    ? message.data.message
-    : text.success
-      ? text.data
-      : JSON.stringify(error, null, 2);
-}
+/** Recorded diagnostics remain available without duplicating an active error alert. */
 export function OutputError({ error }: { error: Json }) {
-  return <p role="alert">{outputErrorText(error)}</p>;
+  return (
+    <details>
+      <summary>Failure details</summary>
+      <pre>{outputErrorText(error)}</pre>
+    </details>
+  );
 }
 
 /** Shared result presentation for graph cards and the step list. */

@@ -27,6 +27,7 @@ import {
   type ToastAction,
 } from "./agent/ask-agent.js";
 import { rowDraftStore } from "./editor/row-draft-store.js";
+import { RunNoticeContext } from "./runs/run-notice.js";
 import { Runs } from "./runs/runs.js";
 import { RunWorkflow } from "./runs/run-workflow.js";
 import type { ReadMedia } from "./runs/output-preview.js";
@@ -473,7 +474,7 @@ export function WorkflowWorkspace({
     },
   });
   return (
-    <>
+    <RunNoticeContext.Provider value={notifyRunFailure}>
       <Toaster id={actionToaster} />
       {browserActions ? (
         <PortableShare
@@ -614,7 +615,7 @@ export function WorkflowWorkspace({
               setBuilding(target === null ? null : { workflowId: id, target });
             }}
             permissions={permissions}
-            notify={fail}
+            notify={notifyRunFailure}
             offer={offer}
             onClose={
               building === null
@@ -631,7 +632,7 @@ export function WorkflowWorkspace({
             store={store}
             active={editing}
             test={{ client, workflowId: editorWorkflowId }}
-            notify={fail}
+            notify={notifyRunFailure}
             offer={offer}
             {...(permissions ? { permissions } : {})}
             agentNames={agentNames}
@@ -639,6 +640,7 @@ export function WorkflowWorkspace({
             {...(readMedia ? { readMedia } : {})}
             runPanel={(version, autoRun = false) => (
               <RunWorkflow
+                notify={notifyRunFailure}
                 key={version}
                 client={client}
                 workflowId={editorWorkflowId}
@@ -754,6 +756,6 @@ export function WorkflowWorkspace({
           }}
         />
       ) : null}
-    </>
+    </RunNoticeContext.Provider>
   );
 }

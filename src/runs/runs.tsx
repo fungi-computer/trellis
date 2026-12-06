@@ -1,11 +1,12 @@
+import { workflowFailureMessage } from "../editor/load-cause.js";
 import { formatMoney } from "@fungi.computer/caps/lib/format-money";
 import { useCallback, useEffect, useRef, useState } from "react";
-import * as z from "zod";
 import {
-  failureMessage,
-  typedFailureMessage,
-} from "@fungi.computer/agar/errors";
-import { LoadFailure, loadCauseWords } from "../editor/load-cause.js";
+  RunNoticeContext,
+  outputErrorText,
+  useRecordedRunFailure,
+  type RunNotify,
+} from "./run-notice.js";
 import { ReactFlowProvider } from "@xyflow/react";
 import {
   Dialog,
@@ -38,11 +39,7 @@ import { definitionAppIds } from "../../backend/catalog.js";
 import { useChrome } from "@fungi.computer/agar/react";
 import { ReviewDock } from "./review-dock.js";
 import { NodeStatus } from "./node-status.js";
-import {
-  OutputError,
-  outputErrorText,
-  type ReadMedia,
-} from "./output-preview.js";
+import { OutputError, type ReadMedia } from "./output-preview.js";
 import { RunAgain } from "./run-again.js";
 import { RunViewLayout } from "./run-view-layout.js";
 import {
@@ -64,14 +61,6 @@ import {
 import { useRun } from "./use-run.js";
 import { useRunSummaries } from "./use-run-summaries.js";
 export type { OpenInApp } from "./run-timeline.js";
-/** Keep the client's classified load cause and the SDK's safe host wording. */
-function runFailureMessage(what: string, cause: unknown): string {
-  if (cause instanceof LoadFailure)
-    return `${what}: ${loadCauseWords(cause.load)}`;
-  return cause instanceof z.ZodError
-    ? failureMessage(what, cause)
-    : typedFailureMessage(what, cause);
-}
 const sourceLabel = {
   manual: "Manual",
   schedule: "Schedule",
@@ -121,7 +110,7 @@ function RunDetail({
   onAsk,
 }: {
   client: WorkflowClient;
-  notify: (message: string, retry?: () => void) => (() => void) | undefined;
+  notify: RunNotify;
   item: WorkflowRunListItem;
   readMedia?: ReadMedia;
   openIn?: OpenInApp;
@@ -135,10 +124,11 @@ function RunDetail({
 }) {
   const { run: loaded, error, refresh } = useRun(client, item.runId);
   const run = loaded ?? undefined;
+  useRecordedRunFailure(run);
   useEffect(() => {
     if (error)
       return notify(
-        runFailureMessage("Run could not be loaded", error.cause),
+        workflowFailureMessage("Run could not be loaded", error.cause),
         refresh,
       );
     return undefined;
@@ -209,7 +199,7 @@ function RunDetail({
         if (active)
           setGraphError(
             new Error(
-              runFailureMessage(
+              workflowFailureMessage(
                 "The steps for this run could not be loaded",
                 cause,
               ),
@@ -231,15 +221,7 @@ function RunDetail({
     try {
       const result = await client.cancel(item.runId);
       if (!active.current) return;
-      if ("error" in result) {
-        setCancelError(
-          new Error(
-            result.error === "revoked"
-              ? "Run could not be cancelled: access to this run was revoked."
-              : typedFailureMessage("Run could not be cancelled", result),
-          ),
-        );
-      } else if (result.kind === "refused") {
+      if (result.kind === "refused") {
         setCancelError(
           new Error(
             "Run could not be cancelled: you don't have permission to cancel it.",
@@ -252,7 +234,9 @@ function RunDetail({
     } catch (cause) {
       if (active.current)
         setCancelError(
-          new Error(runFailureMessage("Run could not be cancelled", cause)),
+          new Error(
+            workflowFailureMessage("Run could not be cancelled", cause),
+          ),
         );
     } finally {
       if (active.current) setCancelling(false);
@@ -326,6 +310,7 @@ function RunDetail({
           ) : null}
           {finished ? (
             <RunAgain
+              notify={notify}
               client={client}
               item={item}
               input={run.input}
@@ -405,22 +390,6 @@ function RunDetail({
       strip={compact && graph ? <RunStrip steps={strip} /> : undefined}
       panel={
         <>
-          {error ? (
-            <Button size="sm" variant="outline" onClick={refresh}>
-              Retry run
-            </Button>
-          ) : null}
-          {graphError ? (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setGraphAttempt((value) => value + 1);
-              }}
-            >
-              Retry steps
-            </Button>
-          ) : null}
           {pending.map(({ review }) => {
             const candidates = definition
               ? [
@@ -559,7 +528,7 @@ export function Runs({
   onAsk,
 }: {
   client: WorkflowClient;
-  notify: (message: string, retry?: () => void) => (() => void) | undefined;
+  notify: RunNotify;
   workflowId?: string;
   selectedRun: string | null;
   onSelect: (id: string, workflowId: string) => void;
@@ -621,7 +590,9 @@ export function Runs({
       (cause: unknown) => {
         if (active)
           setError(
-            new Error(runFailureMessage("Runs could not be loaded", cause)),
+            new Error(
+              workflowFailureMessage("Runs could not be loaded", cause),
+            ),
           );
       },
     );
@@ -654,132 +625,125 @@ export function Runs({
   const showList = !compact || selected === undefined;
   const showDetail = !compact || selected !== undefined;
   return (
-    <main className="wf-runs" data-compact={compact ? "" : undefined}>
-      {showList ? (
-        <Surface placement="embedded" size="sm" className="wf-run-list">
-          {error ? (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setAttempt((value) => value + 1);
-              }}
-            >
-              Retry runs
-            </Button>
-          ) : null}
-          {!items && !error ? <LoadingState message="Loading runs…" /> : null}
-          {items?.length === 0 ? (
-            <EmptyState
-              headingLevel={3}
-              variant="quiet"
-              title="No runs yet"
-              description={
-                workflowId
-                  ? "Run this workflow to see each step and its result here."
-                  : "Start a workflow to follow its progress and review its results here."
-              }
-              primaryAction={
-                workflowId && onOpenEditor
-                  ? { label: "Open editor", onSelect: onOpenEditor }
-                  : onOpenWorkflows
-                    ? { label: "Open workflows", onSelect: onOpenWorkflows }
-                    : undefined
-              }
-            />
-          ) : null}
-          {(["needs-you", "running", "finished"] as const).map((section) => {
-            const rows = (items ?? []).filter(
-              (item) => runSection(runs[item.runId]) === section,
-            );
-            return rows.length === 0 ? null : (
-              <section key={section} aria-label={sectionTitles[section]}>
-                <DataListHeading level={3}>
-                  {sectionTitles[section]}
-                </DataListHeading>
-                <DataList density="compact">
-                  {rows.map((item) => {
-                    const when = new Date(item.startedAt).toISOString();
-                    const line =
-                      readErrors.get(item.runId)?.message ??
-                      runLatestLine(runs[item.runId]) ??
-                      sourceLabel[item.source];
-                    return (
-                      <DataRow key={item.runId} data-run-id={item.runId}>
-                        <ActionRow
-                          appearance="plain"
-                          density="compact"
-                          variant="ghost"
-                          className={
-                            selected?.runId === item.runId
-                              ? "wf-run-choice bg-base-300"
-                              : "wf-run-choice"
-                          }
-                          aria-current={
-                            selected?.runId === item.runId ? "page" : undefined
-                          }
-                          onClick={() => {
-                            onSelect(item.runId, item.workflowId);
-                          }}
-                          label={`${item.title ?? "Workflow title unavailable"}${"version" in item && item.version ? ` · v${String(item.version)}` : ""}`}
-                          title={
-                            item.source === "manual"
-                              ? line
-                              : `${sourceLabel[item.source]} · ${line}`
-                          }
-                          trailing={
-                            <span className="inline-flex items-center gap-1.5">
-                              {readErrors.has(item.runId) ? (
-                                <span>{"Can't load"}</span>
-                              ) : (
-                                <NodeStatus
-                                  state={runBeadState(runs[item.runId])}
-                                  bare
-                                />
-                              )}
-                              <time dateTime={when}>
-                                {versionRelativeTime(when)}
-                              </time>
-                            </span>
-                          }
-                        />
-                      </DataRow>
-                    );
-                  })}
-                </DataList>
-              </section>
-            );
-          })}
-        </Surface>
-      ) : null}
-      {showDetail && selected ? (
-        <RunDetail
-          key={selected.runId}
-          client={client}
-          notify={notify}
-          item={selected}
-          readMedia={readMedia}
-          openIn={openIn}
-          onStatus={recordStatus}
-          viewerId={viewerId}
-          compact={compact}
-          onRun={(runId) => {
-            onSelect(runId, selected.workflowId);
-          }}
-          onAsk={
-            onAsk &&
-            (() => {
-              onAsk(selected.workflowId);
-            })
-          }
-        />
-      ) : showDetail && items && items.length > 0 ? (
-        <EmptyState
-          variant="quiet"
-          title="Choose a run"
-          description="Select a run from the list to see what happened."
-        />
-      ) : null}
-    </main>
+    <RunNoticeContext.Provider value={notify}>
+      <main className="wf-runs" data-compact={compact ? "" : undefined}>
+        {showList ? (
+          <Surface placement="embedded" size="sm" className="wf-run-list">
+            {!items && !error ? <LoadingState message="Loading runs…" /> : null}
+            {items?.length === 0 ? (
+              <EmptyState
+                headingLevel={3}
+                variant="quiet"
+                title="No runs yet"
+                description={
+                  workflowId
+                    ? "Run this workflow to see each step and its result here."
+                    : "Start a workflow to follow its progress and review its results here."
+                }
+                primaryAction={
+                  workflowId && onOpenEditor
+                    ? { label: "Open editor", onSelect: onOpenEditor }
+                    : onOpenWorkflows
+                      ? { label: "Open workflows", onSelect: onOpenWorkflows }
+                      : undefined
+                }
+              />
+            ) : null}
+            {(["needs-you", "running", "finished"] as const).map((section) => {
+              const rows = (items ?? []).filter(
+                (item) => runSection(runs[item.runId]) === section,
+              );
+              return rows.length === 0 ? null : (
+                <section key={section} aria-label={sectionTitles[section]}>
+                  <DataListHeading level={3}>
+                    {sectionTitles[section]}
+                  </DataListHeading>
+                  <DataList density="compact">
+                    {rows.map((item) => {
+                      const when = new Date(item.startedAt).toISOString();
+                      const line =
+                        readErrors.get(item.runId)?.message ??
+                        runLatestLine(runs[item.runId]) ??
+                        sourceLabel[item.source];
+                      return (
+                        <DataRow key={item.runId} data-run-id={item.runId}>
+                          <ActionRow
+                            appearance="plain"
+                            density="compact"
+                            variant="ghost"
+                            className={
+                              selected?.runId === item.runId
+                                ? "wf-run-choice bg-base-300"
+                                : "wf-run-choice"
+                            }
+                            aria-current={
+                              selected?.runId === item.runId
+                                ? "page"
+                                : undefined
+                            }
+                            onClick={() => {
+                              onSelect(item.runId, item.workflowId);
+                            }}
+                            label={`${item.title ?? "Workflow title unavailable"}${"version" in item && item.version ? ` · v${String(item.version)}` : ""}`}
+                            title={
+                              item.source === "manual"
+                                ? line
+                                : `${sourceLabel[item.source]} · ${line}`
+                            }
+                            trailing={
+                              <span className="inline-flex items-center gap-1.5">
+                                {readErrors.has(item.runId) ? (
+                                  <span>{"Can't load"}</span>
+                                ) : (
+                                  <NodeStatus
+                                    state={runBeadState(runs[item.runId])}
+                                    bare
+                                  />
+                                )}
+                                <time dateTime={when}>
+                                  {versionRelativeTime(when)}
+                                </time>
+                              </span>
+                            }
+                          />
+                        </DataRow>
+                      );
+                    })}
+                  </DataList>
+                </section>
+              );
+            })}
+          </Surface>
+        ) : null}
+        {showDetail && selected ? (
+          <RunDetail
+            key={selected.runId}
+            client={client}
+            notify={notify}
+            item={selected}
+            readMedia={readMedia}
+            openIn={openIn}
+            onStatus={recordStatus}
+            viewerId={viewerId}
+            compact={compact}
+            onRun={(runId) => {
+              onSelect(runId, selected.workflowId);
+            }}
+            onAsk={
+              onAsk &&
+              (() => {
+                onAsk(selected.workflowId);
+              })
+            }
+          />
+        ) : showDetail && items && items.length > 0 ? (
+          <EmptyState
+            variant="quiet"
+            title="Choose a run"
+            description="Select a run from the list to see what happened."
+          />
+        ) : null}
+      </main>
+    </RunNoticeContext.Provider>
   );
 }

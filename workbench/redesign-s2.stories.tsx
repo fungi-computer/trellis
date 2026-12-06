@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Node } from "@fungi.computer/braid";
 import { WorkflowEditor } from "../src/editor/editor.js";
 import { memoryDraftStore, type Draft } from "../src/editor/draft-store.js";
-import { ChromeFrame } from "./chrome-frame.js";
+import { EditorFrame as ChromeFrame } from "./editor-frame.js";
 import {
   redesignAppDisplay,
   redesignCatalog,

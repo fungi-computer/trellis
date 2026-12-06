@@ -1,3 +1,9 @@
+import * as z from "zod";
+import {
+  failureMessage,
+  NetworkRequestError,
+  typedFailureMessage,
+} from "@fungi.computer/agar/errors";
 import * as S from "effect/Schema";
 import * as SchemaGetter from "effect/SchemaGetter";
 
@@ -15,11 +21,13 @@ const loadCauseSchema = S.Union([
   }),
   S.Struct({ kind: S.Literal("transport") }),
   S.Struct({ kind: S.Literal("denied") }),
+  S.Struct({ kind: S.Literal("unavailable") }),
   S.Struct({ kind: S.Literal("rebuilding") }),
   S.Struct({
     kind: S.Literal("not-found"),
     subject: S.Literals(["workflow", "version", "run"]),
   }),
+  S.Struct({ kind: S.Literal("host-refusal") }),
   S.Struct({ kind: S.Literal("unexpected") }),
 ]);
 export type LoadCause = typeof loadCauseSchema.Type;
@@ -62,6 +70,8 @@ export function loadCauseWords(cause: LoadCause): string {
       return "couldn't reach the Hub.";
     case "denied":
       return "Trellis doesn't have the access it needs.";
+    case "unavailable":
+      return "the workflow host is unavailable; try again shortly.";
     case "rebuilding":
       return "the Hub is still rebuilding this workflow's copies; try again shortly.";
     case "not-found":
@@ -70,7 +80,43 @@ export function loadCauseWords(cause: LoadCause): string {
       return cause.subject === "version"
         ? "that published version no longer exists."
         : "this workflow no longer exists.";
+    case "host-refusal":
+      return "the host returned an error it did not describe.";
     case "unexpected":
       return "Trellis hit an unexpected problem.";
   }
+}
+
+/** Refusals supplied by the workflow hosts, never Computer refusal codes. */
+export function workflowRefusal(
+  code: string,
+  subject: "run" | "workflow" = "run",
+): Error {
+  switch (code) {
+    case "not_found":
+      return new LoadFailure({ kind: "not-found", subject });
+    case "not_granted":
+      return new LoadFailure({ kind: "denied" });
+    case "unavailable":
+      return new LoadFailure({ kind: "unavailable" });
+    default:
+      return new LoadFailure(
+        { kind: "host-refusal" },
+        { cause: new Error(code) },
+      );
+  }
+}
+
+const isAppErrorTag = S.is(S.Struct({ name: S.Literal("AppError") }));
+
+/** Closed Workflow read causes and the host's own safe App failure wording. */
+export function workflowFailureMessage(what: string, cause: unknown): string {
+  if (cause instanceof LoadFailure && isAppErrorTag(cause.cause))
+    return typedFailureMessage(what, cause.cause);
+  if (cause instanceof NetworkRequestError) return failureMessage(what, cause);
+  if (cause instanceof z.ZodError)
+    return `${what}: the Hub's reply didn't match what Trellis expects.`;
+  return cause instanceof LoadFailure
+    ? `${what}: ${loadCauseWords(cause.load)}`
+    : typedFailureMessage(what, cause);
 }
