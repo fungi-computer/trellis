@@ -1,5 +1,23 @@
 # @fungi.computer/trellis
 
+## 0.31.7
+
+### Patch Changes
+
+- Changes since 0.31.6:
+
+  - fix(trellis): report schedule read failures only in toasts
+  - fix(trellis): retain schedule diagnostics and settle toast proof
+  - fix(trellis): explain schedule failures in toasts
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.1.0
+  - @fungi.computer/agar@0.35.0
+  - @fungi.computer/braid@0.6.40
+  - @fungi.computer/workflows-wire@0.7.41
+  - @fungi.computer/shiitake-extensions@0.17.6
+
 ## 0.31.6
 
 ### Patch Changes

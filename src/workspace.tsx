@@ -751,6 +751,7 @@ export function WorkflowWorkspace({
       {viewingSchedules ? (
         <Schedules
           client={client}
+          onFailure={fail}
           onOpenWorkflows={() => {
             go({ scope: { kind: "all-workflows" } });
           }}

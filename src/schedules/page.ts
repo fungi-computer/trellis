@@ -12,7 +12,7 @@ export type WorkflowSchedule = Exclude<
 
 /** A bounded page refusal, not a transport or permission failure. */
 export class SchedulePageError extends Error {
-  constructor(kind: "continued" | "identity") {
+  constructor(readonly kind: "continued" | "identity") {
     super(
       kind === "continued"
         ? "There are more schedules than Trellis can show here."

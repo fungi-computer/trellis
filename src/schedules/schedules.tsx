@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import {
+  failureMessage,
+  typedFailureMessage,
+} from "@fungi.computer/agar/errors";
 import type { AppAgent } from "@fungi.computer/agar/agents";
 import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
@@ -41,7 +45,7 @@ import "./schedules.css";
 
 type Read<T> =
   | { kind: "loading" }
-  | { kind: "unavailable"; message: string }
+  | { kind: "unavailable"; note: string | null }
   | { kind: "ready"; rows: readonly T[] };
 type AgentGroup = { agent: AppAgent; page: Read<AgentScheduleRow> };
 type Entry = {
@@ -65,19 +69,34 @@ const acknowledgements = {
   delete: "Deleted.",
 };
 class ReceiptMismatch extends Error {}
+/** A decoded Workflow control refusal, distinct from an untyped transport error. */
+class ScheduleRefusal extends Error {}
 
-function readFailure(cause: unknown, fallback: string): string {
-  return cause instanceof SchedulePageError ? cause.message : fallback;
+/** Failed reads announce their cause once; bounded-page facts stay quiet. */
+function unavailableRead(
+  cause: unknown,
+  what: string,
+  onFailure: (message: string) => void,
+): Read<never> {
+  if (cause instanceof SchedulePageError && cause.kind === "continued")
+    return { kind: "unavailable", note: cause.message };
+  onFailure(
+    cause instanceof SchedulePageError
+      ? cause.message
+      : typedFailureMessage(what, cause),
+  );
+  return { kind: "unavailable", note: null };
 }
 
 async function readAgentPage(
   client: WorkflowClient,
   agent: AppAgent,
+  onFailure: (message: string) => void,
 ): Promise<Read<AgentScheduleRow>> {
   if (!agent.sessionOperations.includes("agent.read"))
     return {
       kind: "unavailable",
-      message: "Trellis can't see " + agent.name + "'s schedules.",
+      note: "Trellis can't see " + agent.name + "'s schedules.",
     };
   try {
     return {
@@ -88,13 +107,11 @@ async function readAgentPage(
       ),
     };
   } catch (cause) {
-    return {
-      kind: "unavailable",
-      message: readFailure(
-        cause,
-        agent.name + "'s schedules aren't available right now.",
-      ),
-    };
+    return unavailableRead(
+      cause,
+      agent.name + "’s schedules could not be read",
+      onFailure,
+    );
   }
 }
 
@@ -103,14 +120,12 @@ function ScheduleInfo({
   entry,
   pending,
   notice,
-  error,
   onClose,
   onAction,
 }: {
   entry: Entry;
   pending: ScheduleAction | null;
   notice: string | null;
-  error: string | null;
   onClose: () => void;
   onAction: (action: ScheduleAction) => void;
 }) {
@@ -204,7 +219,6 @@ function ScheduleInfo({
         <p className="wf-muted">You can see this schedule but not change it.</p>
       ) : null}
       {notice ? <p role="status">{notice}</p> : null}
-      {error ? <p role="alert">{error}</p> : null}
     </Surface>
   );
 }
@@ -213,9 +227,11 @@ function ScheduleInfo({
 export function Schedules({
   client,
   onOpenWorkflows,
+  onFailure,
 }: {
   client: WorkflowClient;
   onOpenWorkflows: () => void;
+  onFailure: (message: string) => void;
 }) {
   const [workflow, setWorkflow] = useState<Read<WorkflowSchedule>>({
     kind: "loading",
@@ -224,7 +240,6 @@ export function Schedules({
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState<ScheduleAction | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<Entry | null>(null);
   // Undefined permits the desktop default; null records an explicit close.
   const [selectedKey, setSelectedKey] = useState<string | null>();
@@ -261,14 +276,14 @@ export function Schedules({
         if (current()) setWorkflow({ kind: "ready", rows });
       })
       .catch((cause: unknown) => {
-        if (current())
-          setWorkflow({
-            kind: "unavailable",
-            message: readFailure(
-              cause,
-              "Workflow schedules aren't available right now.",
-            ),
-          });
+        if (!current()) return;
+        setWorkflow(
+          unavailableRead(
+            cause,
+            "Workflow schedules could not be read",
+            onFailure,
+          ),
+        );
       });
     void (async () => {
       const directory = await client.listScheduleAgents();
@@ -285,7 +300,9 @@ export function Schedules({
       // One outstanding Agent page at a time; no parallel scrape or page draining.
       for (const agent of directory) {
         if (!current()) return;
-        const page = await readAgentPage(client, agent);
+        const page = await readAgentPage(client, agent, (message) => {
+          if (current()) onFailure(message);
+        });
         if (!current()) return;
         setAgents((state) =>
           state.kind !== "ready"
@@ -301,19 +318,19 @@ export function Schedules({
         );
       }
     })().catch((cause: unknown) => {
-      if (current())
-        setAgents({
-          kind: "unavailable",
-          message: readFailure(
-            cause,
-            "Agent schedules aren't available right now.",
-          ),
-        });
+      if (!current()) return;
+      setAgents(
+        unavailableRead(
+          cause,
+          "The Agent directory could not be read",
+          onFailure,
+        ),
+      );
     });
     return () => {
       generation.current++;
     };
-  }, [client, attempt]);
+  }, [client, attempt, onFailure]);
 
   const now = Date.now();
   const viewerZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -416,8 +433,12 @@ export function Schedules({
       : action === "resume"
         ? client.resume(subject.row.scheduleId)
         : client.disarm(subject.row.scheduleId));
-    if ("error" in result) throw new Error(result.error);
-    if (result.kind === "refused") throw new Error(result.reason);
+    if ("error" in result) {
+      if (result.error === "revoked")
+        throw new ScheduleRefusal("Access to this schedule was revoked");
+      throw new Error(result.error);
+    }
+    if (result.kind === "refused") throw new ScheduleRefusal(result.reason);
     return result.kind === "not_found"
       ? "This schedule is already gone."
       : acknowledgements[action];
@@ -427,7 +448,6 @@ export function Schedules({
     // Withdraw all old controls before the call, including while a refresh fails.
     const version = ++generation.current;
     setPending(action);
-    setError(null);
     setNotice(null);
     setWorkflow({ kind: "loading" });
     setAgents({ kind: "loading" });
@@ -435,12 +455,19 @@ export function Schedules({
       const result = await mutate(target.subject, action);
       if (generation.current === version) setNotice(result);
     } catch (cause) {
+      console.error("The schedule could not be changed", cause);
       if (generation.current === version)
-        setError(
-          "Couldn't " +
-            action +
-            " this schedule." +
-            (cause instanceof ReceiptMismatch ? " Refresh and try again." : ""),
+        onFailure(
+          cause instanceof ReceiptMismatch
+            ? "Couldn’t " +
+                action +
+                " this schedule: the reply identified a different schedule or state. Refresh and try again."
+            : cause instanceof ScheduleRefusal
+              ? failureMessage("Couldn't " + action + " this schedule", cause)
+              : typedFailureMessage(
+                  "Couldn't " + action + " this schedule",
+                  cause,
+                ),
         );
     } finally {
       if (generation.current === version) {
@@ -467,14 +494,12 @@ export function Schedules({
           disabled={busy}
           onClick={() => {
             setNotice(null);
-            setError(null);
             setAttempt((value) => value + 1);
           }}
         />
       </header>
       {busy ? <p role="status">Updating…</p> : null}
       {!selected && notice ? <p role="status">{notice}</p> : null}
-      {!selected && error ? <p role="alert">{error}</p> : null}
       <div className="wf-schedules-body">
         <div className="wf-schedules-list">
           {nothingScheduled ? (
@@ -500,7 +525,14 @@ export function Schedules({
                 {group.page.kind === "loading" ? (
                   <LoadingState message="Loading schedules…" />
                 ) : group.page.kind === "unavailable" ? (
-                  <p role="alert">{group.page.message}</p>
+                  group.page.note ? (
+                    <p className="wf-muted">{group.page.note}</p>
+                  ) : (
+                    <div
+                      className="wf-schedule-unavailable"
+                      aria-hidden="true"
+                    />
+                  )
                 ) : group.entries.length === 0 ? (
                   <p>{group.empty}</p>
                 ) : (
@@ -550,8 +582,8 @@ export function Schedules({
             Schedules of Agents on your own machine are managed from the
             terminal: fungi schedules list.
           </p>
-          {agents.kind === "unavailable" ? (
-            <p role="alert">{agents.message}</p>
+          {agents.kind === "unavailable" && agents.note ? (
+            <p className="wf-muted">{agents.note}</p>
           ) : null}
         </div>
         {selected ? (
@@ -560,7 +592,6 @@ export function Schedules({
             entry={selected}
             pending={pending}
             notice={notice}
-            error={error}
             onClose={closeInfo}
             onAction={(action) => {
               if (action === "delete") setConfirmation(selected);

@@ -163,3 +163,7 @@
     grid-row: 3;
   }
 }
+
+.wf-schedule-unavailable {
+  min-height: var(--spacing-lg);
+}
