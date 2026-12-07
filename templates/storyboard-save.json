@@ -881,7 +881,7 @@
             "title": "Animate the panel",
             "app": "prints",
             "method": "generateVideo",
-            "methodDigest": "sha256:de1384bd42bb7949419d654d9b45223dc66e6bb5ac9b27ef4cc81525a6637840",
+            "methodDigest": "sha256:00f08ca87dd811acc5ca1662c72965baf30e01a2cc12df181314e188fe9b1e47",
             "values": {
               "settings": {
                 "object": {
@@ -1164,7 +1164,7 @@
             "title": "Generate the panel",
             "app": "prints",
             "method": "generateImage",
-            "methodDigest": "sha256:273b1b3685cc067299e6f4f8c7d88ccfe26306f5e99b33cc0924b6383471451b",
+            "methodDigest": "sha256:4acbbca74a4956d5fd6f3b65672fcb9153d5a688cb5010b74d157cd470bfcba7",
             "values": {
               "settings": {
                 "object": {
