@@ -1,6 +1,6 @@
 {
   "name": "@fungi.computer/trellis",
-  "version": "0.31.13",
+  "version": "0.31.14",
   "scripts": {
     "build": "vite build && tsc -p backend/tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p backend/tsconfig.json --noEmit",
@@ -16,7 +16,7 @@
     "@fungi.computer/caps": "0.17.1",
     "@fungi.computer/maosaico": "0.3.0",
     "@fungi.computer/puffball": "0.22.0",
-    "@fungi.computer/shiitake-extensions": "0.17.10",
+    "@fungi.computer/shiitake-extensions": "0.17.11",
     "@fungi.computer/sigils": "0.3.2",
     "@fungi.computer/stipe": "0.1.1",
     "@fungi.computer/watchdog": "0.1.8",
