@@ -1,5 +1,13 @@
 # @fungi.computer/trellis
 
+## 0.31.20
+
+### Patch Changes
+
+- Changes since 0.31.19:
+
+  - fix(trellis): open on templates and ask for Git access in one row
+
 ## 0.31.19
 
 ### Patch Changes

@@ -87,7 +87,7 @@ function EmptyTeam({
   );
 }
 
-/** Git access not approved yet: one panel, one primary action. */
+/** Git access not approved yet: templates first, one row to approve. */
 export const NeedsGitAccess = () => <EmptyTeam approved={false} />;
 /** A Team with no workflows: an empty canvas with a dashed Start node. */
 export const FirstRun = () => <EmptyTeam approved />;

@@ -489,3 +489,22 @@ body,
   min-block-size: 0;
   padding-block: 0;
 }
+
+/* One 32px row: what Git access is for, and its Approve. */
+.wf-git-access {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  height: 32px;
+  padding-inline: var(--spacing-sm) var(--spacing-xs);
+  border-bottom: 1px solid var(--color-base-300);
+  font-size: 0.75rem;
+}
+.wf-git-access-copy {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

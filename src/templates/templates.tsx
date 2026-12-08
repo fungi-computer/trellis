@@ -62,14 +62,17 @@ export function Templates({
   client,
   onUse,
   onFail,
-  blockedReason,
+  requestAccess,
 }: {
   client: WorkflowClient;
   onUse: (id: string) => void;
   /** Tell the person why a template could not be used: one toast. */
   onFail: (message: string) => void;
-  /** Why no template can be used yet, such as a missing Git grant. */
-  blockedReason?: string | undefined;
+  /**
+   * Ask for Git access when saving the template is refused for want of it;
+   * a declined or failed ask is told once through `onFail`.
+   */
+  requestAccess?: (() => Promise<boolean>) | undefined;
 }) {
   const [busy, setBusy] = useState(false);
   // The installed Apps decide which templates are offered; until the answer
@@ -100,6 +103,12 @@ export function Templates({
   async function useTemplate(template: BundledTemplate) {
     setBusy(true);
     await createFromTemplate(client, template)
+      .catch(async (cause: unknown) => {
+        if (!requestAccess || !capabilityDenied.safeParse(cause).success)
+          throw cause;
+        if (!(await requestAccess())) throw cause;
+        return createFromTemplate(client, template);
+      })
       .then(onUse, (cause: unknown) => {
         onFail(templateFailure(cause));
       })
@@ -156,14 +165,11 @@ export function Templates({
               <Button
                 variant="outline"
                 className="mt-auto self-start"
-                disabled={busy || blockedReason !== undefined}
+                disabled={busy}
                 onClick={() => void useTemplate(template)}
               >
                 Use template
               </Button>
-              {blockedReason !== undefined ? (
-                <p className="wf-muted">{blockedReason}</p>
-              ) : null}
             </CardContent>
           </Card>
         ))}

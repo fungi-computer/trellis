@@ -1,3 +1,4 @@
+import { GitAccessRow } from "./GitAccessRow.js";
 import {
   createAppHistory,
   type AppRoot,
@@ -220,6 +221,7 @@ export function WorkflowWorkspace({
       window.clearTimeout(timer);
       if (!active) return;
       setSlow(false);
+      setNeedsGit(false);
       setLibrary(items);
     };
     void client
@@ -262,10 +264,10 @@ export function WorkflowWorkspace({
   );
   // One consent covers everything Trellis does with the library: save, publish and arm.
   const [approving, setApproving] = useState(false);
-  const approveGit = () => {
-    if (!permissions) return;
+  const approveGit = (): Promise<boolean> => {
+    if (!permissions) return Promise.resolve(false);
     setApproving(true);
-    permissions
+    return permissions
       .requestAppPermissions({
         git: ["git.repository"],
         workflows: ["workflow.publish", "workflow.arm"],
@@ -273,10 +275,12 @@ export function WorkflowWorkspace({
       .then((outcome) => {
         setApproving(false);
         if (outcome !== "declined") refreshLibrary();
+        return outcome !== "declined";
       })
       .catch((cause: unknown) => {
         setApproving(false);
         fail(typedFailureMessage("App permissions could not be opened", cause));
+        return false;
       });
   };
   /** Action failures never replace the library or discard the current canvas. */
@@ -538,8 +542,7 @@ export function WorkflowWorkspace({
           ) : null}
         </div>
       ) : null}
-      {needsGit &&
-      (scope.kind === "all-runs" || scope.kind === "all-workflows") ? (
+      {needsGit && scope.kind === "all-runs" ? (
         <main className="wf-page wf-invitation">
           <SetupNotice
             variant="panel"
@@ -549,7 +552,9 @@ export function WorkflowWorkspace({
             waitingFor="your approval"
             fix={{
               label: "Approve Git access",
-              onSelect: approveGit,
+              onSelect: () => {
+                void approveGit();
+              },
               pending: approving,
             }}
           />
@@ -736,17 +741,24 @@ export function WorkflowWorkspace({
           }}
         />
       ) : null}
-      {scope.kind === "templates" ? (
-        <Templates
-          client={client}
-          onUse={choose}
-          onFail={fail}
-          blockedReason={
-            needsGit
-              ? "Approve Git access first, so the workflow can be saved."
-              : undefined
-          }
-        />
+      {scope.kind === "templates" ||
+      (scope.kind === "all-workflows" && needsGit) ? (
+        <>
+          {needsGit ? (
+            <GitAccessRow
+              pending={approving}
+              onApprove={() => {
+                void approveGit();
+              }}
+            />
+          ) : null}
+          <Templates
+            client={client}
+            onUse={choose}
+            onFail={fail}
+            requestAccess={permissions ? approveGit : undefined}
+          />
+        </>
       ) : null}
       {viewingSchedules ? (
         <Schedules
