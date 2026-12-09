@@ -1,5 +1,26 @@
 # @fungi.computer/trellis
 
+## 0.32.0
+
+### Minor Changes
+
+- Changes since 0.31.27:
+
+  - fix(agar): bound failure notices and rate-limit App notices at the desktop
+  - feat(agar): add the notice center and protocol 5 notices
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.3.0
+  - @fungi.computer/agar@0.39.0
+  - @fungi.computer/caps@0.20.1
+  - @fungi.computer/braid@0.6.50
+  - @fungi.computer/workflows-wire@0.7.51
+  - @fungi.computer/shiitake-extensions@0.17.19
+
 ## 0.31.27
 
 ### Patch Changes
