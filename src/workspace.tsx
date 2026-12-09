@@ -45,6 +45,7 @@ import { useWorkflowRows } from "./workflows/use-workflow-rows.js";
 import type { WorkflowClient } from "./workflow-client.js";
 import type { AppOpenRequest } from "@fungi.computer/agar";
 import { workflowIdSchema } from "@fungi.computer/braid";
+import { messageNotice } from "@fungi.computer/agar/notices";
 /** The Toaster that shows toasts with an action beside them. */
 const actionToaster = "trellis-actions";
 /**
@@ -90,7 +91,7 @@ export function WorkflowWorkspace({
   /** The host's permission consent; the library needs approved Git access. */
   permissions?: Pick<HostUi, "requestAppPermissions">;
   /** Where a failure is told: one toast, never a line that moves the page. */
-  notify?: Pick<HostUi, "showToast">;
+  notify?: Pick<HostUi, "notify">;
   openRequest?: AppOpenRequest | null;
   /** The App whose window status bar reports the library. */
   statusApp?: Pick<AppRoot, "ui"> | null;
@@ -286,7 +287,12 @@ export function WorkflowWorkspace({
   /** Action failures never replace the library or discard the current canvas. */
   const fail = useCallback(
     (message: string) => {
-      if (notify) void notify.showToast({ message, tone: "error" });
+      if (notify)
+        void notify
+          .notify(messageNotice(message, "error", { reach: "desktop" }))
+          .catch((cause: unknown) => {
+            console.error("Trellis failure notice failed", cause);
+          });
       else
         toast.error(message, { toasterId: actionToaster, closeButton: true });
     },
