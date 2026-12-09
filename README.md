@@ -1,28 +1,53 @@
-# Trellis (`@fungi.computer/trellis`)
+# Trellis
 
-Trellis builds and runs workflows: charts of steps that call your Apps' methods,
-started by hand, on a schedule or by an event.
+**Automate your Apps with workflows you can see.** Trellis charts steps that
+call your Apps' methods, then runs them by hand, on a schedule or when something
+happens.
 
-![The Trellis editor with the Bonsai checks workflow: Workflow input, a Change script node and a Bonsai Checks.report step on the canvas, between the method Palette and the Inspector](docs/media/editor.png)
+![Trellis workflows: Check each change, Weekly cover image, Nightly test report and more, each with its trigger, last run and next run](docs/media/editor-light.png)
+
+## Why you'd want it
+
+- **Draw it, don't script it.** Add steps with **Tab**, wire typed pins, and
+  Trellis checks the graph as you edit.
+- **Start it your way.** By hand, on a schedule, from an App event such as a
+  Bonsai push or merge, or from a webhook.
+- **Watch every run.** **Runs** shows each step's state, outputs, duration and
+  cost, with image and video previews.
+- **You stay in the loop.** Add review steps; only a person can answer them.
+- **Start from a template.** Check each change with `npm test`, build on merge,
+  review a result, or storyboard with Prints.
+
+![A Check each change workflow read left to right: the Workflow input, Read the change, Mark as running in Bonsai, Run npm test in Shed, Summarise result and Report result back to Bonsai](docs/media/editor.png)
+
+## Quick start
 
 Trellis is one of the starter Apps of
 [Oyster](https://github.com/fungi-computer/oyster), the open App host that runs
 on your own Cloudflare account. On Oyster, each run executes on Cloudflare
 Workflows, and its steps call the same App methods your agents use.
 
-## Quick start
+Run this against a deployed Oyster (see the
+[Oyster quick start](https://github.com/fungi-computer/oyster#deploy-to-cloudflare)):
 
-In a Fungi monorepo checkout with dependencies installed, run the component
-workbench from the root:
+```sh
+export OYSTER_URL=https://oyster.<your-subdomain>.workers.dev
+export OYSTER_OWNER_KEY=<your owner key>
+npx oyster install-apps
+```
+
+Sign in at `$OYSTER_URL/login` with the owner key and open Trellis from the
+Tourtois desktop. To look around first, run the real UI with sample data from a
+Fungi monorepo checkout with dependencies installed:
 
 ```sh
 pnpm workbench:prepare
 pnpm exec ladle serve --port 61983
 ```
 
-Open <http://localhost:61983/?story=trellis--editor&mode=preview&theme=light>.
-This is Trellis's real UI with local fixture data (a sample workflow draft), not
-a live Oyster. To run Trellis on a real Oyster, see [Get it](#get-it).
+Then open
+<http://localhost:61983/?story=trellis--editor&mode=preview&theme=light>. This
+is sample data (a sample workflow draft), not a live Oyster.
 
 ## Common tasks
 
@@ -56,7 +81,7 @@ a live Oyster. To run Trellis on a real Oyster, see [Get it](#get-it).
 
 ### Build on merge
 
-Bonsai's accepted-main Git lifecycle requests this retained template through
+After each accepted merge, Bonsai requests this template through
 **WORKFLOWS.runGraph** for an already registered repository. The input is the
 registered App ID, the exact accepted Git revision and the target installation
 name; the Bonsai binding is the live calling installation. The template's
@@ -70,7 +95,10 @@ ordinary App-origin calls do not receive an exemption. This template contains no
 review step or review configuration. New permissions still require owner consent
 and must preserve the running Release.
 
-<img alt="The Trellis editor in the light theme, with a Bonsai Repos.list step and a Workflow input on the canvas" src="docs/media/editor-light.png">
+## Where next
+
+Open it from the Tourtois launcher next to your other Apps. The reference below
+has the details.
 
 ## Reference
 

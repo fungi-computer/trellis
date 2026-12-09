@@ -1,5 +1,13 @@
 # @fungi.computer/trellis
 
+## 0.31.23
+
+### Patch Changes
+
+- Changes since 0.31.22:
+
+  - fix(trellis): add a where next pointer to the README
+
 ## 0.31.22
 
 ### Patch Changes
