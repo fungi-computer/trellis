@@ -22,6 +22,8 @@ import {
 } from "@fungi.computer/caps/components/tabs";
 import { useChrome, type ChromeCrumb } from "@fungi.computer/agar/react";
 import { WorkflowEditor } from "./editor/editor.js";
+import { whileDeliveryPending } from "./editor/delivery-wait.js";
+import { workflowFailureMessage } from "./editor/load-cause.js";
 import {
   AskAgent,
   type AskTarget,
@@ -225,12 +227,15 @@ export function WorkflowWorkspace({
       setNeedsGit(false);
       setLibrary(items);
     };
-    void client
-      .listWorkflows()
+    const isActive = () => active;
+    void whileDeliveryPending(() => client.listWorkflows(), isActive)
       .then(async (items) => {
         show(items);
         if (Array.isArray(items) || !active) return;
-        const refreshed = await client.rebuildCopies();
+        const refreshed = await whileDeliveryPending(
+          () => client.rebuildCopies(),
+          isActive,
+        );
         show(refreshed);
       })
       .catch((cause: unknown) => {
@@ -240,8 +245,8 @@ export function WorkflowWorkspace({
         else
           setLibraryError(
             new Error(
-              typedFailureMessage(
-                "The workflow library could not be updated",
+              workflowFailureMessage(
+                "The workflow library could not be loaded",
                 cause,
               ),
               { cause },
@@ -323,14 +328,24 @@ export function WorkflowWorkspace({
     },
     [offer, fail],
   );
+  // The inline panel names the cause on the library pages; elsewhere a toast
+  // does, so a failure is shown once and never both.
+  const libraryPanelShown =
+    scope.kind === "all-workflows" || scope.kind === "all-runs";
   useEffect(() => {
-    if (!libraryError || viewingSchedules) return;
+    if (!libraryError || viewingSchedules || libraryPanelShown) return;
     return offer(libraryError.message, {
       label: "Retry",
       onSelect: refreshLibrary,
       persistent: true,
     });
-  }, [libraryError, viewingSchedules, offer, refreshLibrary]);
+  }, [
+    libraryError,
+    viewingSchedules,
+    libraryPanelShown,
+    offer,
+    refreshLibrary,
+  ]);
   const create = useCallback(() => {
     go({ scope: { kind: "new" }, selectedRun: null });
   }, [go]);
@@ -566,14 +581,12 @@ export function WorkflowWorkspace({
           />
         </main>
       ) : null}
-      {(scope.kind === "all-workflows" || scope.kind === "all-runs") &&
-      libraryError &&
-      !Array.isArray(library) ? (
+      {libraryPanelShown && libraryError && !Array.isArray(library) ? (
         <main className="wf-page wf-invitation">
           <EmptyState
             variant="panel"
             title="Workflows unavailable"
-            description="Retry loading your library, or choose another section."
+            description={libraryError.message}
             visual={<Sigil name="trellis" size={48} />}
             primaryAction={{ label: "Retry", onSelect: refreshLibrary }}
           />

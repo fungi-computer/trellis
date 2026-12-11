@@ -1,5 +1,22 @@
 # @fungi.computer/trellis
 
+## 0.32.6
+
+### Patch Changes
+
+- Changes since 0.32.5:
+
+  - fix(trellis): word a failed library read as "could not be loaded"
+  - fix(trellis): wait out a pending App delivery on first open and state the
+    cause once
+
+- Updated dependencies
+  - @fungi.computer/agar@0.40.5
+  - @fungi.computer/agar-browser@0.3.6
+  - @fungi.computer/braid@0.6.56
+  - @fungi.computer/workflows-wire@0.7.57
+  - @fungi.computer/shiitake-extensions@0.17.25
+
 ## 0.32.5
 
 ### Patch Changes
