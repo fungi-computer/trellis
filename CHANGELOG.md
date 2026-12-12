@@ -1,5 +1,12 @@
 # @fungi.computer/trellis
 
+## 0.32.16
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/caps@0.20.7
+
 ## 0.32.15
 
 ### Patch Changes
