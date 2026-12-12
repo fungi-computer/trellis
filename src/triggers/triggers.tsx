@@ -427,7 +427,7 @@ export function Triggers({
                   {state.kind === "on"
                     ? "Every trigger below starts this workflow by itself."
                     : state.kind === "partly"
-                      ? `${state.notOn.join(", ")} ${state.notOn.length === 1 ? "is" : "are"} not on yet. Switch it on again to retry.`
+                      ? `${state.notOn.join(", ")} ${state.notOn.length === 1 ? "is" : "are"} off. Check the trigger below, choose an available App installation, then switch on again.`
                       : state.kind === "unavailable"
                         ? "Add a schedule or an App event below to switch this workflow on."
                         : "Nothing starts this workflow by itself. You can still run it by hand."}

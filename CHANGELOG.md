@@ -1,5 +1,21 @@
 # @fungi.computer/trellis
 
+## 0.32.15
+
+### Patch Changes
+
+- Changes since 0.32.14:
+
+  - fix(apps): clarify build errors and trigger inputs
+
+- Updated dependencies
+  - @fungi.computer/puffball@0.22.7
+  - @fungi.computer/agar@0.41.3
+  - @fungi.computer/braid@0.6.61
+  - @fungi.computer/workflows-wire@0.7.62
+  - @fungi.computer/agar-browser@0.3.10
+  - @fungi.computer/shiitake-extensions@0.17.30
+
 ## 0.32.14
 
 ### Patch Changes

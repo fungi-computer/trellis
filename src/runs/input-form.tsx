@@ -32,6 +32,10 @@ const singular = (name: string) =>
 function initial(schema: PortSchema): Json {
   if (schema.const !== undefined) return schema.const;
   if (schema.default !== undefined) return schema.default;
+  if (schema.properties === undefined && (schema.oneOf || schema.anyOf)) {
+    const first = (schema.oneOf ?? schema.anyOf)?.at(0) ?? {};
+    return initialAlternative(first);
+  }
   if (schema.type === "object")
     return Object.fromEntries(
       Object.entries(schema.properties ?? {}).flatMap(([key, child]) =>
@@ -48,10 +52,22 @@ function initial(schema: PortSchema): Json {
   return "";
 }
 
+/** An explicitly selected union alternative may start from its first enum choice. */
+function initialAlternative(schema: PortSchema): Json {
+  if (
+    schema.const === undefined &&
+    schema.default === undefined &&
+    schema.enum?.length
+  )
+    return schema.enum[0] ?? null;
+  return initial(schema);
+}
+
 /** A property whose shape is not expressible as fields keeps one JSON control. */
 function supportsFields(schema: PortSchema): boolean {
   if (schema.type === "object" && schema.properties !== undefined) return true;
-  if (schema.oneOf || schema.anyOf) return false;
+  if (schema.oneOf || schema.anyOf)
+    return (schema.oneOf ?? schema.anyOf ?? []).every(supportsFields);
   if (schema.enum) return true;
   switch (schema.type) {
     case "string":
@@ -84,6 +100,23 @@ function InputValue({
   onValidity: (id: string, valid: boolean) => void;
 }) {
   const name = nameOf(label);
+  const variants = schema.oneOf ?? schema.anyOf;
+  if (
+    variants?.length &&
+    schema.properties === undefined &&
+    supportsFields(schema)
+  )
+    return (
+      <UnionInput
+        label={name}
+        schema={schema}
+        variants={variants}
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+        onValidity={onValidity}
+      />
+    );
   if (
     !supportsFields(schema) &&
     !(root && schema.type === "object" && !schema.oneOf && !schema.anyOf)
@@ -242,6 +275,79 @@ function InputValue({
         }}
       />
     </Field>
+  );
+}
+
+/** Pick a declared alternative, then use the same controls as every other input. */
+function UnionInput({
+  label,
+  schema,
+  variants,
+  value,
+  onChange,
+  disabled,
+  onValidity,
+}: {
+  label: string;
+  schema: PortSchema;
+  variants: readonly PortSchema[];
+  value: Json | undefined;
+  onChange: (value: Json) => void;
+  disabled: boolean;
+  onValidity: (id: string, valid: boolean) => void;
+}) {
+  const [selected, setSelected] = useState(() => {
+    const matched = variants.findIndex(
+      (variant) => value !== undefined && accepts(variant, value),
+    );
+    return value === undefined ? -1 : matched < 0 ? 0 : matched;
+  });
+  const variant = selected < 0 ? undefined : variants.at(selected);
+  return (
+    <FieldSet
+      legend={label}
+      description={schema.description}
+      disabled={disabled}
+    >
+      <Field label={`${label} type`}>
+        <Select
+          aria-label={`${label} type`}
+          value={String(selected)}
+          disabled={disabled}
+          onChange={(event) => {
+            const index = Number(event.currentTarget.value);
+            setSelected(index);
+            const next = variants[index] ?? {};
+            onChange(initialAlternative(next));
+          }}
+        >
+          <option value="-1" disabled>
+            Choose…
+          </option>
+          {variants.map((item, index) => (
+            <option key={index} value={String(index)}>
+              {item.title ??
+                (item.enum
+                  ? item.enum.map(String).join(" / ")
+                  : item.type === "integer"
+                    ? "Whole number"
+                    : nameOf(item.type ?? "Value"))}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      {variant && variant.const === undefined && variant.enum?.length !== 1 ? (
+        <InputValue
+          key={selected}
+          label={`${label} value`}
+          schema={variant}
+          value={value}
+          onChange={onChange}
+          disabled={disabled}
+          onValidity={onValidity}
+        />
+      ) : null}
+    </FieldSet>
   );
 }
 

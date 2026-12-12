@@ -158,6 +158,10 @@ export function RunWorkflow({
       .meta(
         field({
           label: apps.at(0)?.displayName ?? spec.appId,
+          help:
+            apps.length === 0
+              ? "Install this App, then return here to choose its installation."
+              : undefined,
           kind: "select",
           options: Object.fromEntries(
             apps.map((app) => [app.installationId, app.displayName]),
@@ -208,6 +212,7 @@ export function RunWorkflow({
   return (
     <div ref={form} className="grid gap-sm">
       <SchemaForm
+        className="[--size-field:0.2rem]"
         schema={schema}
         defaultValues={defaults}
         allowClean
