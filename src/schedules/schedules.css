@@ -140,7 +140,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--spacing-xs);
   --caps-keycap-face: var(--color-base-100);
-  --caps-keycap-height: 2.25rem;
+  --caps-keycap-height: 2rem;
   --caps-keycap-justify: center;
   --caps-keycap-font-size: var(--text-sm);
   --caps-keycap-font-weight: 600;

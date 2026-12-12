@@ -1,5 +1,16 @@
 # @fungi.computer/trellis
 
+## 0.32.10
+
+### Patch Changes
+
+- Changes since 0.32.9:
+
+  - fix(caps): make the compact keycap 32px tall
+
+- Updated dependencies
+  - @fungi.computer/caps@0.20.5
+
 ## 0.32.9
 
 ### Patch Changes
