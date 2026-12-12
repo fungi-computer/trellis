@@ -1,5 +1,14 @@
 # @fungi.computer/trellis
 
+## 0.32.9
+
+### Patch Changes
+
+- Changes since 0.32.8:
+
+  - fix(trellis): use the one sub-section heading style and 32px selects in
+    trigger settings
+
 ## 0.32.8
 
 ### Patch Changes

@@ -11,6 +11,7 @@ import {
   type SwitchFailure,
   type Trigger,
 } from "./workflow-switch.js";
+import { sectionHeading } from "./section-heading.js";
 import { TriggerSettings } from "./trigger-settings.js";
 import { useEffect, useRef, useState } from "react";
 import { DataList, DataRow } from "@fungi.computer/caps/components/data-list";
@@ -447,6 +448,7 @@ export function Triggers({
           </Surface>
           {Object.keys(definition.apps).length ? (
             <FieldSet
+              className={sectionHeading}
               legend="Apps for arming"
               description="Choose the installations this published workflow will use."
             >
@@ -470,6 +472,7 @@ export function Triggers({
                     }
                   >
                     <Select
+                      className="select-sm"
                       required
                       value={bindingsByAlias.get(alias) ?? ""}
                       disabled={pending}
@@ -512,6 +515,7 @@ export function Triggers({
               description="Post each triggered run's result to a chat when it ends. Applies when you switch it on."
             >
               <Select
+                className="select-sm"
                 value={reportTo}
                 disabled={pending}
                 onChange={(event) => {
@@ -527,7 +531,7 @@ export function Triggers({
               </Select>
             </Field>
           ) : null}
-          <FieldSet legend="Starts when">
+          <FieldSet className={sectionHeading} legend="Starts when">
             <Surface placement="embedded" size="sm">
               <DataList className="@container">
                 <DataRow className="flex flex-wrap items-start">
@@ -586,6 +590,7 @@ export function Triggers({
           </FieldSet>
           {upcoming.length ? (
             <FieldSet
+              className={sectionHeading}
               legend={anyOn ? "Next 3 runs" : "Would run once it is on"}
             >
               <ol

@@ -25,6 +25,7 @@ import {
   type WorkflowDefinition,
   type Predicate,
 } from "@fungi.computer/braid";
+import { sectionHeading } from "../triggers/section-heading.js";
 import { eventLabel } from "../triggers/event-label.js";
 import { scheduleChoices, scheduleSummary } from "../triggers/schedule.js";
 import { MappingField } from "./mapping-field.js";
@@ -111,7 +112,7 @@ export function TriggerFields({
     setExpanded(id);
   }
   return (
-    <FieldSet legend="Add or change triggers">
+    <FieldSet className={sectionHeading} legend="Add or change triggers">
       {projection === null ? (
         <p role="alert">
           Fix the workflow input schema before mapping triggers.
