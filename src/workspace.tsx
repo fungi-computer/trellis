@@ -47,7 +47,6 @@ import { useWorkflowRows } from "./workflows/use-workflow-rows.js";
 import type { WorkflowClient } from "./workflow-client.js";
 import type { AppOpenRequest } from "@fungi.computer/agar";
 import { workflowIdSchema } from "@fungi.computer/braid";
-import { messageNotice } from "@fungi.computer/agar/notices";
 /** The Toaster that shows toasts with an action beside them. */
 const actionToaster = "trellis-actions";
 /**
@@ -81,7 +80,6 @@ export function WorkflowWorkspace({
   openIn,
   browserActions,
   permissions,
-  notify,
   openRequest,
   statusApp = null,
 }: {
@@ -92,8 +90,6 @@ export function WorkflowWorkspace({
   browserActions?: Pick<HostUi, "requestBrowserAction">;
   /** The host's permission consent; the library needs approved Git access. */
   permissions?: Pick<HostUi, "requestAppPermissions">;
-  /** Where a failure is told: one toast, never a line that moves the page. */
-  notify?: Pick<HostUi, "notify">;
   openRequest?: AppOpenRequest | null;
   /** The App whose window status bar reports the library. */
   statusApp?: Pick<AppRoot, "ui"> | null;
@@ -290,20 +286,10 @@ export function WorkflowWorkspace({
       });
   };
   /** Action failures never replace the library or discard the current canvas. */
-  const fail = useCallback(
-    (message: string) => {
-      if (notify)
-        void notify
-          .notify(messageNotice(message, "error", { reach: "desktop" }))
-          .catch((cause: unknown) => {
-            console.error("Trellis failure notice failed", cause);
-          });
-      else
-        toast.error(message, { toasterId: actionToaster, closeButton: true });
-    },
-    [notify],
-  );
-  /** One action beside a toast ("Allow"): the host's toast takes only words. */
+  const fail = useCallback((message: string) => {
+    toast.error(message, { toasterId: actionToaster, closeButton: true });
+  }, []);
+  /** One local toast can offer an action, such as Retry or Allow. */
   const offer = useCallback((message: string, action: ToastAction) => {
     const id = toast.error(message, {
       toasterId: actionToaster,

@@ -1,5 +1,13 @@
 # @fungi.computer/trellis
 
+## 0.32.26
+
+### Patch Changes
+
+- Changes since 0.32.25:
+
+  - fix(apps): restore workflow defaults and repository creation
+
 ## 0.32.25
 
 ### Patch Changes

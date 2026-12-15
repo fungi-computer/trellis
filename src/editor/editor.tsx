@@ -705,8 +705,7 @@ function Editor({
             !readOnly &&
             !publishError ? (
               <p role="status" className="wf-muted wf-bar-note">
-                Published as v{String(publishedVersion)}. Switch it on in
-                Triggers.
+                Published as v{String(publishedVersion)}.
               </p>
             ) : null}
             {runPanel && runVersion === undefined && !asking ? (
