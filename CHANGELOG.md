@@ -1,5 +1,20 @@
 # @fungi.computer/trellis
 
+## 0.33.2
+
+### Patch Changes
+
+- Changes since 0.33.1:
+
+  - fix(trellis): compact review dock choices
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/braid@0.7.2
+  - @fungi.computer/caps@0.21.1
+  - @fungi.computer/workflows-wire@0.7.76
+  - @fungi.computer/shiitake-extensions@0.17.45
+
 ## 0.33.1
 
 ### Patch Changes
