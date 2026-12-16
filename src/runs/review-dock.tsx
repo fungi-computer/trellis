@@ -136,6 +136,7 @@ export function ReviewDock({
             <li key={option.id}>
               <Button
                 className="wf-dock-key"
+                size="sm"
                 variant={index === 0 ? "primary" : "outline"}
                 disabled={sending}
                 loading={sending}
