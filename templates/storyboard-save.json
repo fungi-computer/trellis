@@ -3,7 +3,7 @@
   "definition": {
     "format": "fungi.workflow/v1",
     "title": "Storyboard + Save to git",
-    "description": "Everything the Storyboard template does, plus a final Save step: copy a branch of your repository, write the Markdown contact sheet into it with Inkcap, then save and push it with Shed. Change the Save step's repository (it starts as \"storyboard\") to one of yours.",
+    "description": "Review up to twelve character beats. Keep speaks any dialogue with saved AI voices using Team credit. Keep and animate lays the exact speech under a silent clip; mouths do not sync. Panels, speech and clips stay in Prints, with a Markdown contact sheet. Save the sheet to git after review.",
     "apps": {
       "prints": {
         "appId": "app_prints",
@@ -25,9 +25,47 @@
         "beats": {
           "type": "array",
           "items": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 512
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512
+              },
+              "characters": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
+                },
+                "maxItems": 4
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "character": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 32
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300
+                    }
+                  },
+                  "required": ["character", "text"],
+                  "additionalProperties": false
+                },
+                "minItems": 1,
+                "maxItems": 8
+              }
+            },
+            "required": ["text"],
+            "additionalProperties": false
           },
           "minItems": 1,
           "maxItems": 12
@@ -79,6 +117,30 @@
           "enum": ["main", "storyboard-drafts"],
           "default": "storyboard-drafts",
           "description": "Branch to commit the contact sheet to; must be one of the branches authorized on the Save step's Git access."
+        },
+        "cast": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "maxItems": 50,
+          "description": "Saved Prints characters to list with their voice labels."
+        },
+        "videoModel": {
+          "type": "string",
+          "enum": [
+            "bytedance/seedance-2.5",
+            "bytedance/seedance-2.0",
+            "bytedance/seedance-2.0-fast",
+            "bytedance/seedance-2.0-mini",
+            "google/veo-3.1",
+            "google/veo-3.1-fast",
+            "minimax/h3-max"
+          ],
+          "default": "bytedance/seedance-2.5",
+          "description": "The animation model. Dialogue must fit its catalog durations before video is requested."
         }
       },
       "required": ["beats"],
@@ -86,55 +148,301 @@
     },
     "nodes": [
       {
+        "id": "cast",
+        "kind": "app",
+        "title": "Cast voices",
+        "app": "prints",
+        "method": "listCharacters",
+        "methodDigest": "sha256:ef62f02b5c6707cc3c5916efcb41d6b2289874873d1ac24c48f3fa35ef05e293",
+        "values": {}
+      },
+      {
+        "id": "videoCatalog",
+        "kind": "app",
+        "title": "Video model bounds",
+        "app": "prints",
+        "method": "listModels",
+        "methodDigest": "sha256:9812dd148814970e286a690babe1f16b01750bbb6a18692b72c7741b7b5944e9",
+        "values": {}
+      },
+      {
         "id": "beatInputs",
-        "kind": "transform",
+        "kind": "code",
         "title": "Beat inputs",
-        "fields": {
-          "items": {
-            "each": {
-              "over": {
-                "from": {
-                  "node": "$input",
-                  "port": "beats"
+        "source": "const { beats, style, aspect, videoModel, catalog } = await env.INPUT.read({});\nconst model = catalog.models.find((entry) => entry.id === videoModel && entry.kind === \"video\");\nconst source = model?.video;\nconst video = source ? {minSeconds:source.minSeconds,maxSeconds:source.maxSeconds,defaultSeconds:source.defaultSeconds,durations:source.durations,formats:source.formats,defaultResolution:source.defaultResolution,supportsAudio:source.supportsAudio} : null;\nreturn {items: beats.map((beat) => ({beat,style,aspect,videoModel,video}))};",
+        "input": {
+          "type": "object",
+          "properties": {
+            "beats": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 512
+                  },
+                  "characters": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 32
+                    },
+                    "maxItems": 4
+                  },
+                  "lines": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "character": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 32
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        }
+                      },
+                      "required": ["character", "text"],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 8
+                  }
+                },
+                "required": ["text"],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 12
+            },
+            "style": {
+              "type": "object",
+              "properties": {
+                "notes": {
+                  "type": "string",
+                  "maxLength": 400,
+                  "description": "Visual style shared by every beat."
+                },
+                "references": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "format": "fungi:file",
+                        "minLength": 1,
+                        "maxLength": 4096,
+                        "description": "Canon reference image on the admitted Computer."
+                      }
+                    },
+                    "required": ["path"],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 4
                 }
               },
-              "maxItems": 12,
-              "body": {
-                "object": {
+              "additionalProperties": false
+            },
+            "aspect": {
+              "type": "string",
+              "enum": ["16:9", "9:16", "1:1"],
+              "default": "16:9"
+            },
+            "videoModel": {
+              "type": "string",
+              "enum": [
+                "bytedance/seedance-2.5",
+                "bytedance/seedance-2.0",
+                "bytedance/seedance-2.0-fast",
+                "bytedance/seedance-2.0-mini",
+                "google/veo-3.1",
+                "google/veo-3.1-fast",
+                "minimax/h3-max"
+              ],
+              "default": "bytedance/seedance-2.5",
+              "description": "The animation model. Dialogue must fit its catalog durations before video is requested."
+            },
+            "catalog": {
+              "type": "object"
+            }
+          },
+          "required": ["beats", "style", "aspect", "videoModel", "catalog"],
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
                   "beat": {
-                    "from": {
-                      "node": "$item",
-                      "port": "value"
-                    }
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 512
+                      },
+                      "characters": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 32
+                        },
+                        "maxItems": 4
+                      },
+                      "lines": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "character": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 32
+                            },
+                            "text": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 300
+                            }
+                          },
+                          "required": ["character", "text"],
+                          "additionalProperties": false
+                        },
+                        "minItems": 1,
+                        "maxItems": 8
+                      }
+                    },
+                    "required": ["text"],
+                    "additionalProperties": false
                   },
                   "style": {
-                    "coalesce": [
-                      {
-                        "from": {
-                          "node": "$input",
-                          "port": "style"
-                        }
+                    "type": "object",
+                    "properties": {
+                      "notes": {
+                        "type": "string",
+                        "maxLength": 400,
+                        "description": "Visual style shared by every beat."
                       },
-                      {
-                        "literal": {}
+                      "references": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "path": {
+                              "type": "string",
+                              "format": "fungi:file",
+                              "minLength": 1,
+                              "maxLength": 4096,
+                              "description": "Canon reference image on the admitted Computer."
+                            }
+                          },
+                          "required": ["path"],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 4
                       }
-                    ]
+                    },
+                    "additionalProperties": false
                   },
                   "aspect": {
-                    "coalesce": [
+                    "type": "string",
+                    "enum": ["16:9", "9:16", "1:1"]
+                  },
+                  "videoModel": {
+                    "type": "string",
+                    "enum": [
+                      "bytedance/seedance-2.5",
+                      "bytedance/seedance-2.0",
+                      "bytedance/seedance-2.0-fast",
+                      "bytedance/seedance-2.0-mini",
+                      "google/veo-3.1",
+                      "google/veo-3.1-fast",
+                      "minimax/h3-max"
+                    ]
+                  },
+                  "video": {
+                    "anyOf": [
                       {
-                        "from": {
-                          "node": "$input",
-                          "port": "aspect"
-                        }
+                        "type": "object"
                       },
                       {
-                        "literal": "16:9"
+                        "type": "null"
                       }
                     ]
                   }
+                },
+                "required": ["beat", "style", "aspect", "videoModel", "video"],
+                "additionalProperties": false
+              },
+              "minItems": 1,
+              "maxItems": 12
+            }
+          },
+          "required": ["items"],
+          "additionalProperties": false
+        },
+        "values": {
+          "beats": {
+            "from": {
+              "node": "$input",
+              "port": "beats"
+            }
+          },
+          "style": {
+            "coalesce": [
+              {
+                "from": {
+                  "node": "$input",
+                  "port": "style"
                 }
+              },
+              {
+                "literal": {}
               }
+            ]
+          },
+          "aspect": {
+            "coalesce": [
+              {
+                "from": {
+                  "node": "$input",
+                  "port": "aspect"
+                }
+              },
+              {
+                "literal": "16:9"
+              }
+            ]
+          },
+          "videoModel": {
+            "coalesce": [
+              {
+                "from": {
+                  "node": "$input",
+                  "port": "videoModel"
+                }
+              },
+              {
+                "literal": "bytedance/seedance-2.5"
+              }
+            ]
+          },
+          "catalog": {
+            "from": {
+              "node": "videoCatalog",
+              "port": "ok"
             }
           }
         }
@@ -155,7 +463,7 @@
         "id": "contactSheet",
         "kind": "code",
         "title": "Contact sheet",
-        "source": "const { shots } = await env.INPUT.read({});\nconst rows = shots.map((shot, index) => {\n  const title = shot.beat.replace(/[\\r\\n]+/g, \" \");\n  const panel = shot.panel?.destination?.path;\n  const clip = shot.clip?.destination?.path;\n  const lines = [\"## \" + (index + 1) + \". \" + title, \"Decision: \" + shot.choice];\n  if (panel) lines.push(\"![Panel](\" + panel + \")\", \"Prints panel: `\" + panel + \"`\");\n  if (clip) lines.push(\"Prints clip: `\" + clip + \"`\");\n  if (shot.note) lines.push(\"Review note: \" + shot.note);\n  if (shot.refusal) lines.push(\"Generation refusal: \" + JSON.stringify(shot.refusal));\n  return lines.join(\"\\n\\n\");\n});\nreturn \"# Storyboard contact sheet and shot list\\n\\n\" + rows.join(\"\\n\\n\");",
+        "source": "const { shots: rawShots, cast, names } = await env.INPUT.read({});\nconst shots = rawShots.map(({voicedClip,...shot}) => ({...shot,clip:shot.beat.lines?.length ? (voicedClip ?? null) : (shot.clip ?? null)}));\nconst used = new Set([...names, ...shots.flatMap((shot) => [...(shot.beat.characters ?? []), ...(shot.beat.lines ?? []).map((line) => line.character)])].map((name) => name.toLowerCase()));\nconst spoken = new Map(shots.flatMap((shot) => (shot.audio?.lines ?? []).map((line) => [line.character.toLowerCase(), line.voiceLabel])));\nconst castLines = cast.filter((character) => used.has(character.name.toLowerCase())).map((character) => \"- \" + character.name + \": \" + (spoken.get(character.name.toLowerCase()) ?? character.voiceLabel ?? \"No voice\"));\nconst rows = shots.map((shot, index) => {\n  const title = shot.beat.text.replace(/[\\r\\n]+/g, \" \");\n  const panel = shot.panel?.destination?.path;\n  const clip = shot.clip?.destination?.path;\n  const audio = shot.audio?.destination?.path;\n  const lines = [\"## \" + (index + 1) + \". \" + title, \"Decision: \" + shot.choice];\n  if (panel) lines.push(\"![Panel](\" + panel + \")\", \"Prints panel: `\" + panel + \"`\");\n  if (clip) lines.push(\"Prints clip: `\" + clip + \"`\");\n  if (audio) lines.push(\"AI voice \u00b7 Prints dialogue: `\" + audio + \"`\");\n  for (const line of shot.audio?.lines ?? shot.beat.lines ?? []) lines.push(line.character + (line.voiceLabel ? \" (\" + line.voiceLabel + \")\" : \"\") + \": \" + line.text);\n  if (shot.note) lines.push(\"Review note: \" + shot.note);\n  const refusal = shot.refusal ?? shot.audioRefusal ?? shot.animationRefusal ?? shot.videoRefusal ?? shot.composeRefusal;\n  if (refusal) lines.push(\"Generation refusal: \" + JSON.stringify(refusal));\n  return lines.join(\"\\n\\n\");\n});\nconst markdown = \"# Storyboard contact sheet and shot list\\n\\n## Cast\\n\\n\" + castLines.join(\"\\n\") + \"\\n\\n\" + rows.join(\"\\n\\n---\\n\\n\");\nreturn {markdown,shots};",
         "input": {
           "type": "object",
           "properties": {
@@ -164,16 +472,46 @@
               "items": {
                 "type": "object"
               }
+            },
+            "cast": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              },
+              "maxItems": 50
+            },
+            "names": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              "maxItems": 50
             }
           },
-          "required": ["shots"],
+          "required": ["shots", "cast", "names"],
           "additionalProperties": false,
           "title": "Contact sheet",
           "description": "Collect panel and clip paths into a Markdown contact sheet and shot list."
         },
         "output": {
-          "type": "string",
-          "maxLength": 49152
+          "type": "object",
+          "properties": {
+            "markdown": {
+              "type": "string",
+              "maxLength": 49152
+            },
+            "shots": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              },
+              "maxItems": 12
+            }
+          },
+          "required": ["markdown", "shots"],
+          "additionalProperties": false
         },
         "values": {
           "shots": {
@@ -181,6 +519,25 @@
               "node": "beats",
               "port": "items"
             }
+          },
+          "cast": {
+            "from": {
+              "node": "cast",
+              "port": "characters"
+            }
+          },
+          "names": {
+            "coalesce": [
+              {
+                "from": {
+                  "node": "$input",
+                  "port": "cast"
+                }
+              },
+              {
+                "literal": []
+              }
+            ]
           }
         }
       },
@@ -265,7 +622,7 @@
           "contactSheet": {
             "from": {
               "node": "contactSheet",
-              "port": "value"
+              "port": "markdown"
             }
           },
           "repository": {
@@ -392,7 +749,7 @@
           "content": {
             "from": {
               "node": "contactSheet",
-              "port": "value"
+              "port": "markdown"
             }
           }
         }
@@ -589,12 +946,12 @@
     ],
     "output": {
       "shots": {
-        "node": "beats",
-        "port": "items"
+        "node": "contactSheet",
+        "port": "shots"
       },
       "contactSheet": {
         "node": "contactSheet",
-        "port": "value"
+        "port": "markdown"
       },
       "save": {
         "node": "commitPush",
@@ -614,9 +971,47 @@
               "type": "object",
               "properties": {
                 "beat": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 512
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    },
+                    "characters": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 32
+                      },
+                      "maxItems": 4
+                    },
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "character": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          },
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          }
+                        },
+                        "required": ["character", "text"],
+                        "additionalProperties": false
+                      },
+                      "minItems": 1,
+                      "maxItems": 8
+                    }
+                  },
+                  "required": ["text"],
+                  "additionalProperties": false
                 },
                 "style": {
                   "type": "object",
@@ -650,9 +1045,31 @@
                 "aspect": {
                   "type": "string",
                   "enum": ["16:9", "9:16", "1:1"]
+                },
+                "videoModel": {
+                  "type": "string",
+                  "enum": [
+                    "bytedance/seedance-2.5",
+                    "bytedance/seedance-2.0",
+                    "bytedance/seedance-2.0-fast",
+                    "bytedance/seedance-2.0-mini",
+                    "google/veo-3.1",
+                    "google/veo-3.1-fast",
+                    "minimax/h3-max"
+                  ]
+                },
+                "video": {
+                  "anyOf": [
+                    {
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
-              "required": ["beat", "style", "aspect"],
+              "required": ["beat", "style", "aspect", "videoModel", "video"],
               "additionalProperties": false
             },
             "index": {
@@ -686,15 +1103,126 @@
             "id": "selection",
             "kind": "code",
             "title": "Review decision",
-            "source": "const { result } = await env.INPUT.read({});\nreturn { choice: result.choice ?? \"failed\", panel: result.panel ?? null, note: result.note ?? \"\", refusal: result.refusal ?? null };",
+            "source": "const { result, item } = await env.INPUT.read({});\nreturn { choice: result.choice ?? \"failed\", panel: result.panel ?? null, note: result.note ?? \"\", refusal: result.refusal ?? null, beat: item.beat, ...(item.beat.lines?.length ? {lines: item.beat.lines} : {}) };",
             "input": {
               "type": "object",
               "properties": {
                 "result": {
                   "type": "object"
+                },
+                "item": {
+                  "type": "object",
+                  "properties": {
+                    "beat": {
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 512
+                        },
+                        "characters": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          },
+                          "maxItems": 4
+                        },
+                        "lines": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "character": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 32
+                              },
+                              "text": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 300
+                              }
+                            },
+                            "required": ["character", "text"],
+                            "additionalProperties": false
+                          },
+                          "minItems": 1,
+                          "maxItems": 8
+                        }
+                      },
+                      "required": ["text"],
+                      "additionalProperties": false
+                    },
+                    "style": {
+                      "type": "object",
+                      "properties": {
+                        "notes": {
+                          "type": "string",
+                          "maxLength": 400,
+                          "description": "Visual style shared by every beat."
+                        },
+                        "references": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "path": {
+                                "type": "string",
+                                "format": "fungi:file",
+                                "minLength": 1,
+                                "maxLength": 4096,
+                                "description": "Canon reference image on the admitted Computer."
+                              }
+                            },
+                            "required": ["path"],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 4
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "aspect": {
+                      "type": "string",
+                      "enum": ["16:9", "9:16", "1:1"]
+                    },
+                    "videoModel": {
+                      "type": "string",
+                      "enum": [
+                        "bytedance/seedance-2.5",
+                        "bytedance/seedance-2.0",
+                        "bytedance/seedance-2.0-fast",
+                        "bytedance/seedance-2.0-mini",
+                        "google/veo-3.1",
+                        "google/veo-3.1-fast",
+                        "minimax/h3-max"
+                      ]
+                    },
+                    "video": {
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "beat",
+                    "style",
+                    "aspect",
+                    "videoModel",
+                    "video"
+                  ],
+                  "additionalProperties": false
                 }
               },
-              "required": ["result"],
+              "required": ["result", "item"],
               "additionalProperties": false,
               "title": "Review decision",
               "description": "Keep the review decision and panel for the next steps."
@@ -729,9 +1257,84 @@
                       "type": "null"
                     }
                   ]
+                },
+                "beat": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    },
+                    "characters": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 32
+                      },
+                      "maxItems": 4
+                    },
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "character": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          },
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          }
+                        },
+                        "required": ["character", "text"],
+                        "additionalProperties": false
+                      },
+                      "minItems": 1,
+                      "maxItems": 8
+                    }
+                  },
+                  "required": ["text"],
+                  "additionalProperties": false
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "character": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 32
+                      },
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      }
+                    },
+                    "required": ["character", "text"],
+                    "additionalProperties": false
+                  },
+                  "minItems": 1,
+                  "maxItems": 8
+                },
+                "video": {
+                  "anyOf": [
+                    {
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
-              "required": ["choice", "panel", "note", "refusal"],
+              "required": ["choice", "panel", "note", "refusal", "beat"],
               "additionalProperties": false
             },
             "values": {
@@ -750,6 +1353,77 @@
                     }
                   }
                 ]
+              },
+              "item": {
+                "from": {
+                  "node": "$input",
+                  "port": "item"
+                }
+              }
+            }
+          },
+          {
+            "id": "voiceWhen",
+            "kind": "condition",
+            "title": "Kept beat with dialogue?",
+            "test": {
+              "op": "and",
+              "tests": [
+                {
+                  "op": "or",
+                  "tests": [
+                    {
+                      "op": "eq",
+                      "left": {
+                        "from": {
+                          "node": "selection",
+                          "port": "choice"
+                        }
+                      },
+                      "right": {
+                        "literal": "keep"
+                      }
+                    },
+                    {
+                      "op": "eq",
+                      "left": {
+                        "from": {
+                          "node": "selection",
+                          "port": "choice"
+                        }
+                      },
+                      "right": {
+                        "literal": "animate"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "op": "exists",
+                  "value": {
+                    "from": {
+                      "node": "$input",
+                      "port": "item"
+                    },
+                    "path": "/beat/lines/0"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "voice",
+            "kind": "app",
+            "title": "Voice the beat",
+            "app": "prints",
+            "method": "speakDialogue",
+            "methodDigest": "sha256:9c9af8adc931e9c481ab50c2866950afa9e85ff13d75641e0b5d2536342abe2d",
+            "values": {
+              "lines": {
+                "from": {
+                  "node": "selection",
+                  "port": "lines"
+                }
               }
             }
           },
@@ -774,7 +1448,7 @@
             "id": "animation",
             "kind": "code",
             "title": "Prepare animation",
-            "source": "const { panel, item } = await env.INPUT.read({});\nif (!panel?.destination?.path) throw new Error(\"An approved panel is required for animation.\");\nreturn { path: panel.destination.path, prompt: \"Animate this approved storyboard panel: \" + item.beat, aspect: item.aspect };",
+            "source": "const { panel, item, audio } = await env.INPUT.read({});\nconst refuse = (error,message) => ({error,message});\nif (!panel?.destination?.path) return refuse(\"PANEL_REQUIRED\", \"An approved panel is required for animation.\");\nif (item.beat.lines?.length && !audio?.printId) return refuse(\"DIALOGUE_UNAVAILABLE\", \"Dialogue could not be saved; no video was requested.\");\nconst video = item.video;\nif (!video) return refuse(\"VIDEO_UNAVAILABLE\", \"The selected video model is unavailable; no video was requested.\");\nconst format = video.formats.find((format) => format.aspectRatio === item.aspect && format.resolution === video.defaultResolution) ?? video.formats.find((format) => format.aspectRatio === item.aspect);\nif (!format) return refuse(\"ASPECT_UNAVAILABLE\", \"This model does not support the selected aspect; no video was requested.\");\nconst needed = audio ? Math.max(video.minSeconds, Math.ceil(audio.durationSeconds)) : video.defaultSeconds;\nconst seconds = Math.min(...video.durations.filter((duration) => duration >= needed));\nif (!Number.isFinite(seconds) || seconds > video.maxSeconds) return refuse(\"DIALOGUE_TOO_LONG\", \"Dialogue needs \" + needed + \" seconds, outside this model's supported durations (\" + video.minSeconds + \"\u2013\" + video.maxSeconds + \" seconds). Shorten the lines or split the beat; no video was requested.\");\nreturn { references: [{path: panel.destination.path, role: \"first-frame\"}], ...(video.supportsAudio ? {generateAudio:false} : {}), prompt: \"Animate this approved storyboard panel: \" + item.beat.text, aspectRatio: item.aspect, durationSeconds: seconds, model: item.videoModel, resolution: format.resolution };",
             "input": {
               "type": "object",
               "properties": {
@@ -792,9 +1466,47 @@
                   "type": "object",
                   "properties": {
                     "beat": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 512
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 512
+                        },
+                        "characters": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          },
+                          "maxItems": 4
+                        },
+                        "lines": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "character": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 32
+                              },
+                              "text": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 300
+                              }
+                            },
+                            "required": ["character", "text"],
+                            "additionalProperties": false
+                          },
+                          "minItems": 1,
+                          "maxItems": 8
+                        }
+                      },
+                      "required": ["text"],
+                      "additionalProperties": false
                     },
                     "style": {
                       "type": "object",
@@ -828,10 +1540,48 @@
                     "aspect": {
                       "type": "string",
                       "enum": ["16:9", "9:16", "1:1"]
+                    },
+                    "videoModel": {
+                      "type": "string",
+                      "enum": [
+                        "bytedance/seedance-2.5",
+                        "bytedance/seedance-2.0",
+                        "bytedance/seedance-2.0-fast",
+                        "bytedance/seedance-2.0-mini",
+                        "google/veo-3.1",
+                        "google/veo-3.1-fast",
+                        "minimax/h3-max"
+                      ]
+                    },
+                    "video": {
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
-                  "required": ["beat", "style", "aspect"],
+                  "required": [
+                    "beat",
+                    "style",
+                    "aspect",
+                    "videoModel",
+                    "video"
+                  ],
                   "additionalProperties": false
+                },
+                "audio": {
+                  "anyOf": [
+                    {
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": ["panel", "item"],
@@ -840,25 +1590,91 @@
               "description": "Use the approved panel as the first frame of an animated clip."
             },
             "output": {
-              "type": "object",
-              "properties": {
-                "path": {
-                  "type": "string",
-                  "minLength": 2,
-                  "maxLength": 4096
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "prompt": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2048
+                    },
+                    "durationSeconds": {
+                      "type": "integer",
+                      "minimum": 4,
+                      "maximum": 30
+                    },
+                    "model": {
+                      "type": "string",
+                      "enum": [
+                        "bytedance/seedance-2.5",
+                        "bytedance/seedance-2.0",
+                        "bytedance/seedance-2.0-fast",
+                        "bytedance/seedance-2.0-mini",
+                        "google/veo-3.1",
+                        "google/veo-3.1-fast",
+                        "minimax/h3-max"
+                      ]
+                    },
+                    "resolution": {
+                      "type": "string",
+                      "enum": ["480p", "720p", "768p", "1080p", "4k"]
+                    },
+                    "aspectRatio": {
+                      "type": "string",
+                      "enum": ["16:9", "9:16", "1:1"]
+                    },
+                    "generateAudio": {
+                      "type": "boolean"
+                    },
+                    "references": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 1,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "path": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 4096
+                          },
+                          "role": {
+                            "type": "string",
+                            "enum": ["first-frame"]
+                          }
+                        },
+                        "required": ["path", "role"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "references",
+                    "prompt",
+                    "aspectRatio",
+                    "durationSeconds",
+                    "model",
+                    "resolution"
+                  ],
+                  "additionalProperties": false
                 },
-                "prompt": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 2048
-                },
-                "aspect": {
-                  "type": "string",
-                  "enum": ["16:9", "9:16", "1:1"]
+                {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string",
+                      "maxLength": 64
+                    },
+                    "message": {
+                      "type": "string",
+                      "maxLength": 512
+                    }
+                  },
+                  "required": ["error", "message"],
+                  "additionalProperties": false
                 }
-              },
-              "required": ["path", "prompt", "aspect"],
-              "additionalProperties": false
+              ]
             },
             "values": {
               "panel": {
@@ -872,6 +1688,19 @@
                   "node": "$input",
                   "port": "item"
                 }
+              },
+              "audio": {
+                "coalesce": [
+                  {
+                    "from": {
+                      "node": "voice",
+                      "port": "ok"
+                    }
+                  },
+                  {
+                    "literal": null
+                  }
+                ]
               }
             }
           },
@@ -881,68 +1710,52 @@
             "title": "Animate the panel",
             "app": "prints",
             "method": "generateVideo",
-            "methodDigest": "sha256:00f08ca87dd811acc5ca1662c72965baf30e01a2cc12df181314e188fe9b1e47",
+            "methodDigest": "sha256:1ef35b5f10cebb131a6025d6fd25b7d44854871387fa29435d96aab0618ac100",
             "values": {
               "settings": {
-                "object": {
-                  "model": {
-                    "literal": "bytedance/seedance-2.0"
-                  },
-                  "prompt": {
-                    "from": {
-                      "node": "animation",
-                      "port": "prompt"
-                    }
-                  },
-                  "resolution": {
-                    "literal": "720p"
-                  },
-                  "aspectRatio": {
-                    "from": {
-                      "node": "animation",
-                      "port": "aspect"
-                    }
-                  },
-                  "durationSeconds": {
-                    "literal": 5
-                  },
-                  "references": {
-                    "array": [
-                      {
-                        "object": {
-                          "path": {
-                            "from": {
-                              "node": "animation",
-                              "port": "path"
-                            }
-                          },
-                          "role": {
-                            "literal": "first-frame"
-                          }
-                        }
-                      }
-                    ]
-                  }
+                "from": {
+                  "node": "animation",
+                  "port": "ok"
                 }
               }
             }
           },
           {
-            "id": "shot",
-            "kind": "transform",
-            "title": "Shot record",
-            "fields": {
-              "beat": {
+            "id": "voicedClip",
+            "kind": "app",
+            "title": "Lay audio under clip",
+            "app": "prints",
+            "method": "combineAudio",
+            "methodDigest": "sha256:1b49191cafa94f5370dad22f6df21f0c49585c2160b6274ed04382cf56da11ea",
+            "values": {
+              "videoPrintId": {
                 "from": {
-                  "node": "$input",
-                  "port": "item"
+                  "node": "clip",
+                  "port": "ok"
                 },
-                "path": "/beat"
+                "path": "/printId"
+              },
+              "audioPrintId": {
+                "from": {
+                  "node": "voice",
+                  "port": "ok"
+                },
+                "path": "/printId"
               }
             }
           }
         ],
         "edges": [
+          {
+            "from": {
+              "node": "voiceWhen",
+              "port": "true"
+            },
+            "to": {
+              "node": "voice",
+              "port": "after"
+            }
+          },
           {
             "from": {
               "node": "animate",
@@ -956,7 +1769,7 @@
         ],
         "output": {
           "beat": {
-            "node": "shot",
+            "node": "selection",
             "port": "beat"
           },
           "choice": {
@@ -978,6 +1791,30 @@
           "clip": {
             "node": "clip",
             "port": "ok"
+          },
+          "audio": {
+            "node": "voice",
+            "port": "ok"
+          },
+          "voicedClip": {
+            "node": "voicedClip",
+            "port": "ok"
+          },
+          "audioRefusal": {
+            "node": "voice",
+            "port": "refused"
+          },
+          "animationRefusal": {
+            "node": "animation",
+            "port": "refused"
+          },
+          "videoRefusal": {
+            "node": "clip",
+            "port": "refused"
+          },
+          "composeRefusal": {
+            "node": "voicedClip",
+            "port": "refused"
           }
         }
       },
@@ -989,9 +1826,47 @@
               "type": "object",
               "properties": {
                 "beat": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 512
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512
+                    },
+                    "characters": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 32
+                      },
+                      "maxItems": 4
+                    },
+                    "lines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "character": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          },
+                          "text": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          }
+                        },
+                        "required": ["character", "text"],
+                        "additionalProperties": false
+                      },
+                      "minItems": 1,
+                      "maxItems": 8
+                    }
+                  },
+                  "required": ["text"],
+                  "additionalProperties": false
                 },
                 "style": {
                   "type": "object",
@@ -1025,9 +1900,31 @@
                 "aspect": {
                   "type": "string",
                   "enum": ["16:9", "9:16", "1:1"]
+                },
+                "videoModel": {
+                  "type": "string",
+                  "enum": [
+                    "bytedance/seedance-2.5",
+                    "bytedance/seedance-2.0",
+                    "bytedance/seedance-2.0-fast",
+                    "bytedance/seedance-2.0-mini",
+                    "google/veo-3.1",
+                    "google/veo-3.1-fast",
+                    "minimax/h3-max"
+                  ]
+                },
+                "video": {
+                  "anyOf": [
+                    {
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
-              "required": ["beat", "style", "aspect"],
+              "required": ["beat", "style", "aspect", "videoModel", "video"],
               "additionalProperties": false
             },
             "round": {
@@ -1047,7 +1944,7 @@
             "id": "generation",
             "kind": "code",
             "title": "Prepare generation",
-            "source": "const { item, previous } = await env.INPUT.read({});\nconst [width, height] = item.aspect === \"9:16\" ? [864, 1536] : item.aspect === \"1:1\" ? [1024, 1024] : [1536, 864];\nreturn { prompt: [item.beat, item.style.notes ?? \"\", previous.note ?? \"\"].filter(Boolean).join(\"\\n\"), width, height, references: item.style.references ?? [] };",
+            "source": "const { item, previous } = await env.INPUT.read({});\nconst [width, height] = item.aspect === \"9:16\" ? [864, 1536] : item.aspect === \"1:1\" ? [1024, 1024] : [1536, 864];\nreturn { prompt: [item.beat.text, item.style.notes ?? \"\", previous.note ?? \"\"].filter(Boolean).join(\"\\n\"), width, height, references: item.style.references ?? [], characters: item.beat.characters ?? [] };",
             "input": {
               "type": "object",
               "properties": {
@@ -1055,9 +1952,47 @@
                   "type": "object",
                   "properties": {
                     "beat": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 512
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 512
+                        },
+                        "characters": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 32
+                          },
+                          "maxItems": 4
+                        },
+                        "lines": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "character": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 32
+                              },
+                              "text": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 300
+                              }
+                            },
+                            "required": ["character", "text"],
+                            "additionalProperties": false
+                          },
+                          "minItems": 1,
+                          "maxItems": 8
+                        }
+                      },
+                      "required": ["text"],
+                      "additionalProperties": false
                     },
                     "style": {
                       "type": "object",
@@ -1091,9 +2026,37 @@
                     "aspect": {
                       "type": "string",
                       "enum": ["16:9", "9:16", "1:1"]
+                    },
+                    "videoModel": {
+                      "type": "string",
+                      "enum": [
+                        "bytedance/seedance-2.5",
+                        "bytedance/seedance-2.0",
+                        "bytedance/seedance-2.0-fast",
+                        "bytedance/seedance-2.0-mini",
+                        "google/veo-3.1",
+                        "google/veo-3.1-fast",
+                        "minimax/h3-max"
+                      ]
+                    },
+                    "video": {
+                      "anyOf": [
+                        {
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
-                  "required": ["beat", "style", "aspect"],
+                  "required": [
+                    "beat",
+                    "style",
+                    "aspect",
+                    "videoModel",
+                    "video"
+                  ],
                   "additionalProperties": false
                 },
                 "previous": {
@@ -1138,9 +2101,24 @@
                     "additionalProperties": false
                   },
                   "maxItems": 4
+                },
+                "characters": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "maxItems": 4
                 }
               },
-              "required": ["prompt", "width", "height", "references"],
+              "required": [
+                "prompt",
+                "width",
+                "height",
+                "references",
+                "characters"
+              ],
               "additionalProperties": false
             },
             "values": {
@@ -1196,6 +2174,12 @@
                     }
                   }
                 }
+              },
+              "characters": {
+                "from": {
+                  "node": "generation",
+                  "port": "characters"
+                }
               }
             }
           },
@@ -1203,7 +2187,7 @@
             "id": "look",
             "kind": "review",
             "title": "Keep this panel?",
-            "detail": "Beat {item} of {items} · try {try} of {tries}",
+            "detail": "Beat {item} of {items} \u00b7 try {try} of {tries}",
             "show": [
               {
                 "node": "panel",
@@ -1216,12 +2200,12 @@
               {
                 "id": "keep",
                 "label": "Keep",
-                "description": "added to the contact sheet, then the next beat starts"
+                "description": "added to the contact sheet; dialogue uses Team credit after Keep"
               },
               {
                 "id": "animate",
                 "label": "Keep and animate",
-                "description": "added to the contact sheet, and Prints makes a short clip from it"
+                "description": "dialogue uses Team credit, then Prints makes a short clip with exact AI voice; mouths do not sync"
               },
               {
                 "id": "redo",
@@ -1264,16 +2248,24 @@
       "y": 40
     },
     "beatInputs": {
-      "x": 330,
-      "y": 40
-    },
-    "beats": {
       "x": 650,
       "y": 40
     },
-    "contactSheet": {
+    "beats": {
       "x": 1010,
       "y": 40
+    },
+    "contactSheet": {
+      "x": 1370,
+      "y": 40
+    },
+    "cast": {
+      "x": 330,
+      "y": -260
+    },
+    "videoCatalog": {
+      "x": 330,
+      "y": 420
     }
   }
 }

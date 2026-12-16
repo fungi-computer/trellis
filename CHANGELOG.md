@@ -1,5 +1,35 @@
 # @fungi.computer/trellis
 
+## 0.33.0
+
+### Minor Changes
+
+- Changes since 0.32.32:
+
+  - fix(trellis): place storyboard catalog steps clearly
+  - feat(trellis): voice reviewed storyboard dialogue
+  - feat(prints): assemble character dialogue with retained media
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.44.0
+  - @fungi.computer/braid@0.7.0
+  - @fungi.computer/caps@0.20.11
+  - @fungi.computer/puffball@0.25.0
+  - @fungi.computer/stipe@0.1.3
+  - @fungi.computer/watchdog@0.2.2
+  - @fungi.computer/agar-browser@0.3.22
+  - @fungi.computer/workflows-wire@0.7.74
+  - @fungi.computer/shiitake-extensions@0.17.43
+  - @fungi.computer/maosaico@0.3.1
+  - @fungi.computer/sigils@0.3.3
+
 ## 0.32.32
 
 ### Patch Changes
