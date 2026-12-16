@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { AppError } from "@fungi.computer/agar/errors";
 import { WorkflowView } from "../src/app.js";
 import { WorkflowWorkspace } from "../src/workspace.js";
 import { workflowClient } from "../src/workflow-client.js";
@@ -44,8 +45,10 @@ const denied = Object.assign(new Error("not granted"), {
 function EmptyTeam({
   approved,
   scope = "all-workflows",
+  unavailable = false,
 }: {
   approved: boolean;
+  unavailable?: boolean;
   scope?: "all-workflows" | "templates";
 }) {
   const [granted, setGranted] = useState(approved);
@@ -55,9 +58,17 @@ function EmptyTeam({
         {
           call: (method) => {
             if (method === "listWorkflows")
-              return granted
-                ? Promise.resolve({ items: [] })
-                : Promise.reject(denied);
+              return unavailable
+                ? Promise.reject(
+                    new AppError("App access unavailable", {
+                      code: "HOST_FAILURE",
+                      retryable: true,
+                      reason: "unavailable",
+                    }),
+                  )
+                : granted
+                  ? Promise.resolve({ items: [] })
+                  : Promise.reject(denied);
             if (method === "listRuns") return Promise.resolve([]);
             if (method === "viewerId")
               return Promise.resolve({ error: "not_granted" });
@@ -67,7 +78,7 @@ function EmptyTeam({
         // Trellis declares agent.list, so a real host always supplies it.
         { list: () => Promise.resolve([]) },
       ),
-    [granted],
+    [granted, unavailable],
   );
   return (
     <div className="trellis">
@@ -99,3 +110,6 @@ export const TemplatesBlocked = () => (
 export const TemplateCannotSave = () => (
   <EmptyTeam approved scope="templates" />
 );
+
+/** A failed list retains its provider cause instead of becoming an empty home. */
+export const UnavailableWorkflows = () => <EmptyTeam approved unavailable />;

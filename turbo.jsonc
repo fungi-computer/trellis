@@ -1,0 +1,43 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "typecheck": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/tooling/deployment/journey/{surface-driver.ts,error-text.d.mts}",
+      ],
+    },
+    // Unit metadata readers also reach the App scripts and their imported sources.
+    "test:unit": {
+      "dependsOn": [
+        "build",
+        "@fungi.computer/computer-contract#build",
+        "@fungi.computer/darkroom#build",
+        "@fungi.computer/oyster#build",
+      ],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/apps/bonsai/backend/{background.ts,build-workflow.ts,change-copy.ts,changes.ts,diff.ts,file-edits.ts,files-copy.ts,gills.ts,git.ts,graph-commit-copies.ts,history.ts,merge.ts,methods.ts,policy.ts,read-copy-page.ts,repository-copy.ts,reviews.ts,service.ts,state.ts}",
+        "$TURBO_ROOT$/apps/bonsai/shared/{actors.ts,contract.ts,hooks.ts,picker-options.ts,presentation.ts,repo-name.ts,repository-deletion.ts}",
+        "$TURBO_ROOT$/apps/inkcap/backend/{document-activity.ts,gills.ts,methods.ts}",
+        "$TURBO_ROOT$/apps/inkcap/src/document-activity-contract.ts",
+        "$TURBO_ROOT$/apps/prints/backend/{binding-call.ts,composition-contracts.ts,gills.ts,member-methods.ts,method-contracts.ts,method-pending.ts,methods.ts,output-page.ts,print-records.ts,prints-index.ts,prompt-characters.ts,prompt-styles.ts}",
+        "$TURBO_ROOT$/apps/prints/library-folder.ts",
+        "$TURBO_ROOT$/apps/prints/src/{generation-limit.ts,library-view.ts,media-completion-contract.ts,media-recovery-contract.ts,media-settings.ts,member-methods.ts,print-identity.ts,print-record-schema.ts,prompt-character-mutations.ts,prompt-characters.ts,prompt-styles.ts,reference-mentions.ts}",
+        "$TURBO_ROOT$/apps/shed/backend/{gills.ts,methods.ts,observation.ts,process-page.ts,runs.ts}",
+        "$TURBO_ROOT$/apps/shed/src/light-shell/run-command-contract.ts",
+        "$TURBO_ROOT$/tooling/deployment/journey/{error-text.d.mts,error-text.mjs,surface-driver.ts}",
+        "$TURBO_ROOT$/tooling/proof-runner/{isolated-chromium.mjs,owned-loopback.mjs,socket-relay.mjs}",
+        "$TURBO_ROOT$/tooling/repository/scripts/workbench-proofs.mjs",
+        "$TURBO_ROOT$/tooling/repository/src/core/{command-runner.ts,types.ts,workbench-proofs.ts}",
+      ],
+    },
+    "test:merge": {
+      "dependsOn": ["build", "@botanical/repository#build:workbench"],
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/tooling/deployment/journey/{surface-driver.ts,error-text.mjs,error-text.d.mts}",
+      ],
+    },
+  },
+}

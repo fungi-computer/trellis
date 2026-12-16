@@ -1,5 +1,16 @@
 # @fungi.computer/trellis
 
+## 0.33.5
+
+### Patch Changes
+
+- Changes since 0.33.4:
+
+  - fix(trellis): hash current prints method reader inputs
+  - fix(deployment): qualify journey failure and cache ownership
+  - fix(deployment): load app journey drivers through native node
+  - fix(deployment): qualify app-owned journey surfaces
+
 ## 0.33.4
 
 ### Patch Changes
