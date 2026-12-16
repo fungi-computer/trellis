@@ -1,5 +1,13 @@
 # @fungi.computer/trellis
 
+## 0.33.4
+
+### Patch Changes
+
+- @fungi.computer/shiitake-extensions@0.17.47
+  - @fungi.computer/braid@0.7.4
+  - @fungi.computer/workflows-wire@0.7.78
+
 ## 0.33.3
 
 ### Patch Changes
