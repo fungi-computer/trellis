@@ -1,5 +1,17 @@
 # @fungi.computer/trellis
 
+## 0.34.2
+
+### Patch Changes
+
+- Changes since 0.34.1:
+
+  - fix(trellis): drop the SetupNotice visual the panel variant no longer takes
+  - fix(prints): keep the model name out of the UI-bearing model module
+
+- Updated dependencies
+  - @fungi.computer/caps@0.22.0
+
 ## 0.34.1
 
 ### Patch Changes

@@ -14,7 +14,6 @@ import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { typedFailureMessage } from "@fungi.computer/agar/errors";
 import { Button } from "@fungi.computer/caps/components/button";
 import { Toaster, toast } from "@fungi.computer/caps/components/toaster";
-import { Sigil } from "@fungi.computer/sigils";
 import {
   Tabs,
   TabsList,
@@ -555,7 +554,6 @@ export function WorkflowWorkspace({
             variant="panel"
             need="Run a sequence of App steps"
             cause="Approve Git access to save and version your workflows."
-            visual={<Sigil name="trellis" size={48} />}
             waitingFor="your approval"
             fix={{
               label: "Approve Git access",
@@ -573,7 +571,6 @@ export function WorkflowWorkspace({
             variant="panel"
             title="Workflows unavailable"
             description={libraryError.message}
-            visual={<Sigil name="trellis" size={48} />}
             primaryAction={{ label: "Retry", onSelect: refreshLibrary }}
           />
         </main>
