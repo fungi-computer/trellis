@@ -1,5 +1,15 @@
 # @fungi.computer/trellis
 
+## 0.34.0
+
+### Minor Changes
+
+- Changes since 0.33.7:
+
+  - fix(trellis): hash the Prints tile size contract in its pins test inputs
+  - fix(trellis): hash the Prints collections reader in its pins test inputs
+  - feat(prints): show collections as fanned stacks of covers
+
 ## 0.33.7
 
 ### Patch Changes
