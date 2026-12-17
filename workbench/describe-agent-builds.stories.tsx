@@ -75,6 +75,7 @@ function Panel({
             setNow(target);
           }}
           notify={() => undefined}
+          openGrove={() => Promise.resolve()}
         />
       </ChromeFrame>
     </div>
@@ -89,5 +90,5 @@ export const MossBuilds = () => (
   <Panel building={{ agentId: mossId, sessionId: "garden" }} saves={2} />
 );
 
-/** No chat to ask: the panel says so instead of offering a dead Send. */
+/** No chat to ask: the panel offers Open Grove instead of a dead Send. */
 export const NoChats = () => <Panel building={null} chosen={[]} />;

@@ -26,7 +26,7 @@ import { Status } from "@fungi.computer/caps/components/status";
 import { Surface } from "@fungi.computer/caps/components/surface";
 import type { AgentScheduleRow } from "@fungi.computer/shiitake-extensions/schedules";
 import { Sigil } from "@fungi.computer/sigils";
-import { Pause, Play, RotateCw, Trash2, X } from "lucide-react";
+import { Pause, Play, RotateCw, Trash2, Workflow, X } from "lucide-react";
 import type { WorkflowClient } from "../workflow-client.js";
 import {
   agentPageRows,
@@ -504,14 +504,17 @@ export function Schedules({
         <div className="wf-schedules-list">
           {nothingScheduled ? (
             <EmptyState
-              variant="quiet"
+              className="h-full"
+              variant="list"
               title="Nothing scheduled"
-              description="Schedules run a workflow on a timer. Add one from a workflow's trigger."
-              actions={
-                <Button variant="primary" onClick={onOpenWorkflows}>
-                  Open workflows
-                </Button>
-              }
+              description="Add a schedule from a workflow's trigger."
+              actionList={[
+                {
+                  label: "Open workflows",
+                  icon: <Workflow />,
+                  onSelect: onOpenWorkflows,
+                },
+              ]}
             />
           ) : (
             groups.map((group) => (
@@ -578,10 +581,12 @@ export function Schedules({
           {agents.kind === "loading" ? (
             <LoadingState message="Loading schedules…" />
           ) : null}
-          <p className="wf-muted">
-            Schedules of Agents on your own machine are managed from the
-            terminal: fungi schedules list.
-          </p>
+          {nothingScheduled ? null : (
+            <p className="wf-muted">
+              Schedules of Agents on your own machine are managed from the
+              terminal: fungi schedules list.
+            </p>
+          )}
           {agents.kind === "unavailable" && agents.note ? (
             <p className="wf-muted">{agents.note}</p>
           ) : null}

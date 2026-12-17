@@ -640,12 +640,16 @@ export function Runs({
                     ? "Run this workflow to see each step and its result here."
                     : "Start a workflow to follow its progress and review its results here."
                 }
-                primaryAction={
-                  workflowId && onOpenEditor
-                    ? { label: "Open editor", onSelect: onOpenEditor }
-                    : onOpenWorkflows
-                      ? { label: "Open workflows", onSelect: onOpenWorkflows }
-                      : undefined
+                actions={
+                  workflowId && onOpenEditor ? (
+                    <Button size="sm" variant="ghost" onClick={onOpenEditor}>
+                      Open editor
+                    </Button>
+                  ) : onOpenWorkflows ? (
+                    <Button size="sm" variant="ghost" onClick={onOpenWorkflows}>
+                      Open workflows
+                    </Button>
+                  ) : undefined
                 }
               />
             ) : null}

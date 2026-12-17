@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import * as z from "zod";
 import type { HostUi } from "@fungi.computer/agar";
 import { X } from "lucide-react";
+import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { Button } from "@fungi.computer/caps/components/button";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import { Field } from "@fungi.computer/caps/components/field";
@@ -41,6 +42,40 @@ function nameOf(
   return agents.find((agent) => agent.agentId === chat.agentId)?.name;
 }
 
+/** Chats start with an Agent in Grove, so that is where this points. */
+function NoChats({
+  openGrove,
+  notify,
+}: {
+  openGrove: (() => Promise<void>) | undefined;
+  notify: (message: string) => void;
+}) {
+  return (
+    <EmptyState
+      variant="quiet"
+      headingLevel={3}
+      title="No chats yet"
+      description="An Agent builds from a chat, so start one in Grove."
+      actions={
+        openGrove ? (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              void openGrove().then(undefined, (cause: unknown) => {
+                console.error("Grove could not be opened", cause);
+                notify("Grove could not be opened. Try again in a moment.");
+              });
+            }}
+          >
+            Open Grove
+          </Button>
+        ) : undefined
+      }
+    />
+  );
+}
+
 /**
  * Describe what to build and send it into one of the person's chats. The Agent
  * edits the same draft with the same methods the canvas uses; this panel only
@@ -58,6 +93,7 @@ export function AskAgent({
   offer,
   onClose,
   inline = false,
+  openGrove,
 }: {
   client: Pick<
     WorkflowClient,
@@ -77,6 +113,8 @@ export function AskAgent({
   onClose?: () => void;
   /** Sit inside a card of its own host (the first run) instead of as a panel. */
   inline?: boolean;
+  /** Open Grove, where a person starts a chat with an Agent. */
+  openGrove?: (() => Promise<void>) | undefined;
 }) {
   const [chats, setChats] = useState<readonly Chat[] | null>(null);
   const [agents, setAgents] = useState<
@@ -357,9 +395,7 @@ export function AskAgent({
       ) : chats === null ? (
         <p className="wf-muted">Finding your chats…</p>
       ) : chats.length === 0 ? (
-        <p className="wf-muted">
-          You have no chats yet. Start one with an Agent, then come back.
-        </p>
+        <NoChats openGrove={openGrove} notify={notify} />
       ) : (
         <>
           <Field label="Chat">

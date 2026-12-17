@@ -103,6 +103,7 @@ export function FirstRun({
   onTemplates,
   onFail,
   offer,
+  openGrove,
 }: {
   client: WorkflowClient;
   permissions?: Pick<HostUi, "requestAppPermissions"> | undefined;
@@ -119,6 +120,8 @@ export function FirstRun({
   onFail: (message: string) => void;
   /** A toast with one action beside it. */
   offer?: (message: string, action: ToastAction) => () => void;
+  /** Open Grove, where a person starts a chat with an Agent. */
+  openGrove?: (() => Promise<void>) | undefined;
 }) {
   const pending = useRef<StartKind | null>(null);
   const [asking, setAsking] = useState(false);
@@ -192,6 +195,7 @@ export function FirstRun({
             permissions={permissions}
             notify={onFail}
             offer={offer}
+            openGrove={openGrove}
           />
         ) : (
           <>

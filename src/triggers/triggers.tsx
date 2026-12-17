@@ -22,6 +22,7 @@ import { Switch } from "@fungi.computer/caps/components/switch";
 import { Status } from "@fungi.computer/caps/components/status";
 import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
 import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
+import { Button } from "@fungi.computer/caps/components/button";
 import { FailureLine } from "@fungi.computer/caps/components/failure-line";
 import type { WorkflowClient } from "../workflow-client.js";
 import type {
@@ -382,12 +383,15 @@ export function Triggers({
       ) : unpublished ? (
         <>
           <EmptyState
+            variant="quiet"
             title="Not published yet"
             description="Publish this workflow, then switch it on here to run on a schedule or when an App event happens."
-            primaryAction={
-              onOpenCanvas
-                ? { label: "Open canvas", onSelect: onOpenCanvas }
-                : undefined
+            actions={
+              onOpenCanvas ? (
+                <Button size="sm" variant="ghost" onClick={onOpenCanvas}>
+                  Open canvas
+                </Button>
+              ) : undefined
             }
           />
           {settings}

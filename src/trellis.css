@@ -62,6 +62,13 @@ body,
 .wf-sections {
   padding-inline: var(--spacing-md);
 }
+/* A whole-page empty state centres itself in the space the page has. */
+.wf-pane-empty {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
 .wf-invitation {
   width: 100%;
   max-width: 42rem;
@@ -197,10 +204,6 @@ body,
 .wf-step-output .wf-output-preview pre {
   font-family: inherit;
   font-size: var(--text-base);
-}
-.wf-invitation .empty-state-title {
-  font-size: var(--text-xl);
-  font-weight: 600;
 }
 
 /* The section tabs under the window header are a 32px strip. */

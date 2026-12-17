@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { Button } from "@fungi.computer/caps/components/button";
 import { SearchInput } from "@fungi.computer/caps/components/input";
 import { Status } from "@fungi.computer/caps/components/status";
@@ -104,9 +105,16 @@ export function WorkflowsHome({
         </Button>
       </header>
       {shown.length === 0 ? (
-        <p className="wf-muted wf-home-none" role="status">
-          {rows.length === 0 ? "No workflows yet." : "No workflows match."}
-        </p>
+        <EmptyState
+          className="wf-home-none"
+          variant="quiet"
+          title={rows.length === 0 ? "No workflows yet" : "No workflows match"}
+          description={
+            rows.length === 0
+              ? "Create a workflow to run steps on a schedule or when an App event happens."
+              : "Change the filter or search to see more."
+          }
+        />
       ) : (
         <table className="wf-home-table">
           <thead>

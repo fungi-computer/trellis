@@ -26,13 +26,16 @@ export const SchedulesEmpty = () => {
     listScheduleAgents: () => Promise.resolve([]),
   };
   return (
-    <div className="trellis">
-      <ChromeFrame>
-        <WorkflowWorkspace
-          client={client}
-          initialScope={{ kind: "schedules" }}
-        />
-      </ChromeFrame>
+    // `.trellis` fills its parent's height, as `#trellis-root` does in a host.
+    <div style={{ height: "100vh" }}>
+      <div className="trellis">
+        <ChromeFrame>
+          <WorkflowWorkspace
+            client={client}
+            initialScope={{ kind: "schedules" }}
+          />
+        </ChromeFrame>
+      </div>
     </div>
   );
 };
@@ -81,19 +84,21 @@ function EmptyTeam({
     [granted, unavailable],
   );
   return (
-    <div className="trellis">
-      <ChromeFrame>
-        <WorkflowWorkspace
-          client={client}
-          initialScope={{ kind: scope }}
-          permissions={{
-            requestAppPermissions: () => {
-              setGranted(true);
-              return Promise.resolve("granted" as const);
-            },
-          }}
-        />
-      </ChromeFrame>
+    <div style={{ height: "100vh" }}>
+      <div className="trellis">
+        <ChromeFrame>
+          <WorkflowWorkspace
+            client={client}
+            initialScope={{ kind: scope }}
+            permissions={{
+              requestAppPermissions: () => {
+                setGranted(true);
+                return Promise.resolve("granted" as const);
+              },
+            }}
+          />
+        </ChromeFrame>
+      </div>
     </div>
   );
 }

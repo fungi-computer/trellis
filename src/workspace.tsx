@@ -14,6 +14,7 @@ import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { typedFailureMessage } from "@fungi.computer/agar/errors";
 import { Button } from "@fungi.computer/caps/components/button";
 import { Toaster, toast } from "@fungi.computer/caps/components/toaster";
+import { RotateCw } from "lucide-react";
 import {
   Tabs,
   TabsList,
@@ -300,6 +301,10 @@ export function WorkflowWorkspace({
       toast.dismiss(id);
     };
   }, []);
+  const openGrove = useMemo(
+    () => (openIn ? () => openIn("grove", []) : undefined),
+    [openIn],
+  );
   const notifyRunFailure = useCallback(
     (message: string, retry?: () => void) => {
       if (retry)
@@ -549,7 +554,7 @@ export function WorkflowWorkspace({
         </div>
       ) : null}
       {needsGit && scope.kind === "all-runs" ? (
-        <main className="wf-page wf-invitation">
+        <main className="wf-page wf-pane-empty">
           <SetupNotice
             variant="panel"
             need="Run a sequence of App steps"
@@ -566,12 +571,18 @@ export function WorkflowWorkspace({
         </main>
       ) : null}
       {libraryPanelShown && libraryError && !Array.isArray(library) ? (
-        <main className="wf-page wf-invitation">
+        <main className="wf-page wf-pane-empty">
           <EmptyState
-            variant="panel"
+            variant="list"
             title="Workflows unavailable"
             description={libraryError.message}
-            primaryAction={{ label: "Retry", onSelect: refreshLibrary }}
+            actionList={[
+              {
+                label: "Retry",
+                icon: <RotateCw />,
+                onSelect: refreshLibrary,
+              },
+            ]}
           />
         </main>
       ) : null}
@@ -624,6 +635,7 @@ export function WorkflowWorkspace({
             permissions={permissions}
             notify={notifyRunFailure}
             offer={offer}
+            openGrove={openGrove}
             onClose={
               building === null
                 ? () => {
@@ -667,6 +679,7 @@ export function WorkflowWorkspace({
           client={client}
           permissions={permissions}
           offer={offer}
+          openGrove={openGrove}
           onCreated={(id, kind: StartKind | null, started) => {
             choose(id, kind === "event" ? "triggers" : "canvas");
             if (started) {

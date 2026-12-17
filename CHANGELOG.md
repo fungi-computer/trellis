@@ -1,5 +1,32 @@
 # @fungi.computer/trellis
 
+## 0.35.0
+
+### Minor Changes
+
+- Changes since 0.34.3:
+
+  - fix(caps): keep a notice's dot on its first line and pad it evenly; match
+    Trellis pages
+  - fix(trellis): give every first-run story a full-height parent
+  - fix(trellis): give the schedules story a full-height parent, as a host does
+  - fix(apps): fill the pane for the Games shelf and the Trellis schedules story
+  - fix(games): fill the pane with the empty shelf and the schedules story frame
+  - feat(trellis): drop the setup notice glyph the list panel no longer takes
+  - feat(shed): give Games, Trellis schedules and Shed's terminal and preview
+    the list empty state
+  - feat(trellis): give no-chats an Open Grove action and move empty states to
+    the new pattern
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/caps@0.23.0
+  - @fungi.computer/shiitake-extensions@0.17.52
+  - @fungi.computer/agar-browser@0.3.28
+  - @fungi.computer/braid@0.7.9
+  - @fungi.computer/workflows-wire@0.7.83
+
 ## 0.34.3
 
 ### Patch Changes
