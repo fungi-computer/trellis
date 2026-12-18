@@ -265,7 +265,7 @@ export function PortableShare({
             "This file could not be used. Choose the version again.",
           unavailable: "This browser cannot save or copy this content.",
           denied:
-            "Your browser blocked this action. You can still find the file text in Details.",
+            "The file was not saved. You can still find its text in Details.",
           busy: "Another save or copy is in progress. Try again when it finishes.",
         } satisfies Record<AppBrowserActionRefusal["reason"], string>;
         setError(new Error(messages[outcome.reason]));
