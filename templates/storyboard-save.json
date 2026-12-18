@@ -738,7 +738,7 @@
         "title": "Write the contact sheet",
         "app": "inkcap",
         "method": "writeFile",
-        "methodDigest": "sha256:b83f387dfb17efe3176d1f716c4569a13402dd46dced2f4584492622a71de71c",
+        "methodDigest": "sha256:c7558b846baa9a98de052e0bd31dc71482f1667f72187a690f64e958dd69feca",
         "values": {
           "path": {
             "from": {

@@ -114,7 +114,7 @@ body,
 }
 /* Run rows use Caps ActionRow, with the bead and age beside the title. */
 .wf-run-list .list-row {
-  padding: 0;
+  padding: 0 var(--spacing-sm);
 }
 .wf-run-list .wf-run-choice {
   height: 2rem;
