@@ -2,11 +2,11 @@ import { workflowFailureMessage } from "../editor/load-cause.js";
 import { useRunNotice } from "./run-notice.js";
 import "./run-timeline.css";
 import { useEffect, useState } from "react";
-import { Check, Hourglass, LoaderCircle, Minus, X } from "lucide-react";
 import { Button } from "@fungi.computer/caps/components/button";
 import { Disclosure } from "@fungi.computer/caps/components/disclosure";
 import { Monogram } from "@fungi.computer/caps/components/monogram";
 import { isSigilName, Sigil } from "@fungi.computer/sigils";
+import { WorkflowMark } from "../editor/mark.js";
 import { NodeStatus } from "./node-status.js";
 import { MediaThumb, StepOutput, type ReadMedia } from "./output-preview.js";
 import type { NodeState } from "./run-state.js";
@@ -54,29 +54,10 @@ export function RunStrip({ steps }: { steps: readonly StripStep[] }) {
   );
 }
 
-/** A step that is not an App is marked by what happened to it. */
-function StateMark({ state }: { state: NodeState }) {
-  const Glyph = {
-    complete: Check,
-    failed: X,
-    running: LoaderCircle,
-    waiting: Hourglass,
-    queued: Minus,
-    skipped: Minus,
-    cancelled: Minus,
-  }[state];
-  return (
-    <Glyph
-      size={20}
-      aria-hidden="true"
-      className="wf-control-mark"
-      data-mark={state}
-    />
-  );
-}
-
 function Mark({ item }: { item: TimelineItem }) {
-  if (item.app === undefined) return <StateMark state={item.state} />;
+  // A step that is not an App is marked by what it is; its bead alone says how it went.
+  if (item.app === undefined)
+    return <WorkflowMark kind={item.kind ?? "other"} />;
   return item.app.icon !== undefined && isSigilName(item.app.icon) ? (
     <Sigil name={item.app.icon} size={20} />
   ) : (

@@ -3,6 +3,7 @@ import { runBeadState, runSteps, type RunStatus } from "./run-state.js";
 import { createContext, useContext, useEffect } from "react";
 import * as z from "zod";
 import { toast } from "@fungi.computer/caps/components/toaster";
+import { stepFailureWords } from "./refusal-words.js";
 
 /** A read may offer Retry; writes keep their own confirmation controls. */
 export type RunNotify = (
@@ -47,7 +48,8 @@ export function useRecordedRunFailure(run: RunStatus | null | undefined) {
         (step) => step.state === "failed",
       )
     : undefined;
-  const cause = failed?.errorMessage ?? run?.error ?? failed?.refusal;
+  const cause =
+    (failed === undefined ? undefined : stepFailureWords(failed)) ?? run?.error;
   const message =
     runBeadState(run ?? undefined) !== "failed" || cause === undefined
       ? null

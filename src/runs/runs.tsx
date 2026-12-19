@@ -18,18 +18,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@fungi.computer/caps/components/dialog";
-import { ActionRow } from "@fungi.computer/caps/components/action-row";
 import { Button } from "@fungi.computer/caps/components/button";
-import {
-  DataList,
-  DataListHeading,
-  DataRow,
-} from "@fungi.computer/caps/components/data-list";
-import { Surface } from "@fungi.computer/caps/components/surface";
-import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
 import type { WorkflowRunListItem } from "@fungi.computer/workflows-wire";
 import { versionRelativeTime } from "../history/relative-time.js";
+import { startedByLabel } from "./run-source.js";
+import { RunsTable } from "./runs-table.js";
 import { nodePorts } from "../editor/graph.js";
 import { WorkflowCanvas } from "../editor/canvas.js";
 import type { NodeAddress } from "../editor/graph-address.js";
@@ -45,7 +39,6 @@ import { RunAgain } from "./run-again.js";
 import { RunViewLayout } from "./run-view-layout.js";
 import {
   runBeadState,
-  runLatestLine,
   runProgress,
   runSection,
   runSteps,
@@ -62,42 +55,6 @@ import {
 import { useRun } from "./use-run.js";
 import { useRunSummaries } from "./use-run-summaries.js";
 export type { OpenInApp } from "./run-timeline.js";
-const sourceLabel = {
-  manual: "Manual",
-  schedule: "Schedule",
-  event: "Event",
-  agent: "Agent",
-  key: "Key",
-  test: "Test",
-} satisfies Record<WorkflowRunListItem["source"], string>;
-/**
- * The trigger's own label, or the source's generic name while it loads.
- * An owner now sees every run in the installation, so a manual run's
- * "Started by" must name who actually ran it: "You" for the viewer's own
- * run, the other member's id otherwise. `viewerId` is null until the
- * viewer's own identity loads, so nothing is misreported as "You" early.
- */
-function startedByLabel(
-  item: WorkflowRunListItem,
-  definition:
-    | { triggers?: readonly { id: string; on: string; event?: string }[] }
-    | undefined,
-  viewerId: string | null,
-): string {
-  if (item.source === "manual" || item.source === "test") {
-    if (item.initiatedBy.kind !== "member") return "Unknown";
-    return item.initiatedBy.memberId === viewerId ? "You" : "Another member";
-  }
-  if (item.source === "agent") return "An Agent";
-  if (item.source === "key") return "An API key";
-  const triggerId = "triggerId" in item ? item.triggerId : undefined;
-  const trigger = definition?.triggers?.find((t) => t.id === triggerId);
-  if (!trigger) return sourceLabel[item.source];
-  if (trigger.on === "schedule") return "schedule";
-  if (trigger.on === "event" && trigger.event !== undefined)
-    return trigger.event;
-  return trigger.on;
-}
 function RunDetail({
   client,
   notify,
@@ -491,13 +448,7 @@ function RunDetail({
   );
 }
 
-const sectionTitles = {
-  "needs-you": "Needs you",
-  running: "Running",
-  finished: "Finished",
-} as const;
-
-/** True at phone width, where the list and a run are separate pages. */
+/** True at phone width, where a run draws its step strip instead of the graph. */
 function useCompact() {
   const query = "(max-width: 720px)";
   const [compact, setCompact] = useState(
@@ -605,11 +556,7 @@ export function Runs({
     if (chosen && workflowId === undefined)
       onSelect(chosen.runId, chosen.workflowId);
   }, [chosen, workflowId, onSelect]);
-  // A person's own pick wins; otherwise the first run waiting on them, then the newest.
-  const preferred =
-    items?.find((item) => runSection(runs[item.runId]) === "needs-you") ??
-    items?.[0];
-  const selected = chosen ?? (compact ? undefined : preferred);
+  const selected = chosen;
   useChrome("runs", {
     crumbs: chosen
       ? [
@@ -630,81 +577,10 @@ export function Runs({
         onSelect={onSelect}
       />
     );
-  const showList = !compact || selected === undefined;
-  const showDetail = !compact || selected !== undefined;
   return (
     <RunNoticeContext.Provider value={notify}>
-      <main className="wf-runs" data-compact={compact ? "" : undefined}>
-        {showList ? (
-          <Surface placement="embedded" size="sm" className="wf-run-list">
-            {!items && !error ? <LoadingState message="Loading runs…" /> : null}
-            {(["needs-you", "running", "finished"] as const).map((section) => {
-              const rows = (items ?? []).filter(
-                (item) => runSection(runs[item.runId]) === section,
-              );
-              return rows.length === 0 ? null : (
-                <section key={section} aria-label={sectionTitles[section]}>
-                  <DataListHeading level={3}>
-                    {sectionTitles[section]}
-                  </DataListHeading>
-                  <DataList density="compact">
-                    {rows.map((item) => {
-                      const when = new Date(item.startedAt).toISOString();
-                      const line =
-                        readErrors.get(item.runId)?.message ??
-                        runLatestLine(runs[item.runId]) ??
-                        sourceLabel[item.source];
-                      return (
-                        <DataRow key={item.runId} data-run-id={item.runId}>
-                          <ActionRow
-                            appearance="plain"
-                            density="compact"
-                            variant="ghost"
-                            className={
-                              selected?.runId === item.runId
-                                ? "wf-run-choice bg-base-300"
-                                : "wf-run-choice"
-                            }
-                            aria-current={
-                              selected?.runId === item.runId
-                                ? "page"
-                                : undefined
-                            }
-                            onClick={() => {
-                              onSelect(item.runId, item.workflowId);
-                            }}
-                            label={`${item.title ?? "Workflow title unavailable"}${"version" in item && item.version ? ` · v${String(item.version)}` : ""}`}
-                            title={
-                              item.source === "manual"
-                                ? line
-                                : `${sourceLabel[item.source]} · ${line}`
-                            }
-                            trailing={
-                              <span className="inline-flex items-center gap-1.5">
-                                {readErrors.has(item.runId) ? (
-                                  <span>{"Can't load"}</span>
-                                ) : (
-                                  <NodeStatus
-                                    state={runBeadState(runs[item.runId])}
-                                    bare
-                                  />
-                                )}
-                                <time dateTime={when}>
-                                  {versionRelativeTime(when)}
-                                </time>
-                              </span>
-                            }
-                          />
-                        </DataRow>
-                      );
-                    })}
-                  </DataList>
-                </section>
-              );
-            })}
-          </Surface>
-        ) : null}
-        {showDetail && selected ? (
+      <main className="wf-runs" aria-label="Runs">
+        {selected ? (
           <RunDetail
             key={selected.runId}
             client={client}
@@ -725,11 +601,17 @@ export function Runs({
               })
             }
           />
-        ) : showDetail && items && items.length > 0 ? (
-          <EmptyState
-            variant="quiet"
-            title="Choose a run"
-            description="Select a run from the list to see what happened."
+        ) : !items && !error ? (
+          <LoadingState message="Loading runs…" />
+        ) : items ? (
+          <RunsTable
+            items={items}
+            runs={runs}
+            readErrors={readErrors}
+            viewerId={viewerId}
+            showWorkflow={workflowId === undefined}
+            selectedRun={selectedRun}
+            onSelect={onSelect}
           />
         ) : null}
       </main>

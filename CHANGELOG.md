@@ -1,5 +1,27 @@
 # @fungi.computer/trellis
 
+## 0.37.0
+
+### Minor Changes
+
+- Changes since 0.36.0:
+
+  - fix(trellis): show the unavailable library as one notice row and dim Use
+    template
+  - fix(trellis): runs table shares the tabs' gutter and one row type size
+  - feat(trellis): runs become a table and a run is its own page
+  - fix(trellis): say why a step failed, mark steps by kind, and stop offering
+    Use on a broken library
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/agar@0.45.13
+  - @fungi.computer/agar-browser@0.3.40
+  - @fungi.computer/braid@0.8.12
+  - @fungi.computer/workflows-wire@0.7.96
+  - @fungi.computer/shiitake-extensions@0.17.67
+
 ## 0.36.0
 
 ### Minor Changes

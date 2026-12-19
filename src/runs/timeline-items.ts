@@ -1,4 +1,5 @@
 import { chosenWords } from "./choice-words.js";
+import { stepFailureWords } from "./refusal-words.js";
 import { humanTitle } from "../editor/human-title.js";
 import {
   fillReviewText,
@@ -24,6 +25,8 @@ export type TimelineItem = Readonly<{
   state: NodeState;
   title: string;
   detail?: string | undefined;
+  /** What kind of step it is, when it is not an App: the row's mark. */
+  kind?: Exclude<Node["kind"], "app" | "review">;
   /** The installed App that did it, when an App did. */
   app?: Readonly<{ appId: string; displayName: string; icon?: string }>;
   durationMs?: number | undefined;
@@ -126,7 +129,12 @@ export function timelineItems(
       step.nodeId,
       step.iteration,
     ]);
-    const base = { key, state: step.state, durationMs: step.durationMs, step };
+    const base = {
+      key,
+      state: step.state,
+      durationMs: step.durationMs,
+      step,
+    };
     if (node.kind === "review") {
       // A waiting review is the docked question, not a timeline entry.
       if (step.state === "complete")
@@ -136,20 +144,21 @@ export function timelineItems(
     if (node.kind !== "app") {
       // A step that is not an App still happened: say so in the step's own name.
       const name = node.title ?? humanTitle(node.id);
+      const plain = { ...base, kind: node.kind };
       if (step.state === "failed")
         items.push({
-          ...base,
+          ...plain,
           title: name,
-          detail: step.errorMessage ?? step.refusal,
+          detail: stepFailureWords(step, name),
         });
       else if (step.state === "complete")
         items.push({
-          ...base,
+          ...plain,
           title: name,
           detail: detailLine(...placeWords(stepPosition(step))),
         });
       else if (step.state === "running")
-        items.push({ ...base, title: `${name} is running` });
+        items.push({ ...plain, title: `${name} is running` });
       continue;
     }
     const appId = new Map(Object.entries(definition.apps)).get(node.app)?.appId;
@@ -168,7 +177,7 @@ export function timelineItems(
       items.push({
         ...withApp,
         title: stepName,
-        detail: step.errorMessage ?? step.refusal,
+        detail: stepFailureWords(step, stepName),
       });
       continue;
     }

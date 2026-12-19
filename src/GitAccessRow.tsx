@@ -14,9 +14,9 @@ export function GitAccessRow({
   onApprove: () => void;
 }): React.JSX.Element {
   return (
-    <div className="wf-git-access" role="status">
+    <div className="wf-notice-row" role="status">
       <Status glyph="dot" tone="warning" />
-      <span className="wf-git-access-copy">
+      <span className="wf-notice-copy">
         Approve Git access to save and run workflows.
       </span>
       <Button size="sm" variant="outline" loading={pending} onClick={onApprove}>

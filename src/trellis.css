@@ -84,8 +84,7 @@ body,
   justify-items: center;
   gap: var(--spacing-xs);
 }
-.wf-page h1,
-.wf-run-list h1 {
+.wf-page h1 {
   font-size: var(--text-lg);
   margin-bottom: var(--spacing-sm);
 }
@@ -93,34 +92,63 @@ body,
   font-size: var(--text-base);
   font-weight: 600;
 }
+/* Runs: the table, or one run's page. Neither is a card inside the window. */
 .wf-runs {
-  display: grid;
-  grid-template-columns: 20rem minmax(0, 1fr);
-  gap: var(--spacing-sm);
-  padding: var(--spacing-xs);
+  --wf-gutter: 1.5rem;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
-}
-/* One bounded row: the run's canvas fits the pane instead of growing it. */
-.wf-runs:not([data-compact]) {
-  grid-template-rows: minmax(0, 1fr);
-}
-.wf-runs[data-compact] {
-  grid-template-columns: minmax(0, 1fr);
-}
-.wf-run-list {
-  min-width: 0;
   overflow: auto;
 }
-/* Run rows use Caps ActionRow, with the bead and age beside the title. */
-.wf-run-list .list-row {
-  padding: 0 var(--spacing-sm);
+.wf-runs-table {
+  /* Every cell reads at one size; the first column sits on the tabs' gutter. */
+  font-size: var(--text-sm);
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
 }
-.wf-run-list .wf-run-choice {
+.wf-runs-table th,
+.wf-runs-table td {
   height: 2rem;
-  min-height: 2rem;
-  padding-block: 0;
-  align-items: center;
+  padding: 0 var(--spacing-sm);
+  text-align: start;
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 24rem;
+  border-block-end: 1px solid color-mix(in oklab, currentColor 12%, transparent);
+}
+.wf-runs-table thead th {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.wf-runs-table tbody th {
+  font-weight: 500;
+}
+.wf-runs-table .caps-status {
+  font-size: inherit;
+}
+.wf-runs-table th:first-child,
+.wf-runs-table td:first-child {
+  padding-inline-start: var(--wf-gutter);
+}
+.wf-runs-table th:last-child,
+.wf-runs-table td:last-child {
+  padding-inline-end: var(--wf-gutter);
+}
+.wf-runs-table tbody tr[aria-current="true"] {
+  background: color-mix(in oklab, currentColor 8%, transparent);
+}
+@container (max-width: 720px) {
+  .wf-runs-wide {
+    display: none;
+  }
 }
 .wf-thumb {
   display: inline-flex;
@@ -157,16 +185,6 @@ body,
 @media (max-width: 720px) {
   .wf-thumb {
     display: none;
-  }
-  .wf-runs {
-    display: flex;
-    flex-direction: column;
-    overflow: auto;
-    flex: 1;
-  }
-  .wf-run-list {
-    flex: none;
-    overflow: visible;
   }
 }
 
@@ -507,7 +525,7 @@ body,
 }
 
 /* One 32px row: what Git access is for, and its Approve. */
-.wf-git-access {
+.wf-notice-row {
   flex: none;
   display: flex;
   align-items: center;
@@ -517,10 +535,27 @@ body,
   border-bottom: 1px solid var(--color-base-300);
   font-size: 0.75rem;
 }
-.wf-git-access-copy {
+.wf-notice-copy {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Caps keeps a disabled outline button on its neutral plate; in a template card
+   a button that cannot be used must also read as unavailable. */
+.wf-template-card button:disabled {
+  opacity: 0.5;
+}
+/* One line when there is room; on a phone the cause is read in full. */
+@media (max-width: 600px) {
+  .wf-notice-row {
+    height: auto;
+    min-height: 32px;
+    padding-block: var(--spacing-xs);
+  }
+  .wf-notice-copy {
+    white-space: normal;
+  }
 }

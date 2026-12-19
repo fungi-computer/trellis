@@ -176,17 +176,3 @@ export function runBeadState(run: RunStatus | undefined): NodeState {
     ? "failed"
     : "complete";
 }
-
-/** One plain line for the list: the open question, else the newest thing an App did. */
-export function runLatestLine(run: RunStatus | undefined) {
-  if (run === undefined) return undefined;
-  const pending = run.reviews.find(({ status }) => status === "pending");
-  if (run.outcome === "active" && pending) return pending.review.title;
-  for (const event of [...run.events].reverse()) {
-    const row = stepRow(event);
-    if (row) return row.title;
-  }
-  if (run.outcome === "cancelled") return "Cancelled";
-  if (["errored", "failed", "terminated"].includes(run.status)) return "Failed";
-  return runSection(run) === "finished" ? "Finished" : "Running";
-}

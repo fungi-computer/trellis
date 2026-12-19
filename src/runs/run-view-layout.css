@@ -8,9 +8,12 @@
   grid-template-areas:
     "head head"
     "canvas panel";
-  gap: var(--spacing-sm);
+  column-gap: 0;
+  row-gap: var(--spacing-xs);
+  padding: var(--spacing-xs) var(--wf-gutter, 1.5rem) 0;
   min-width: 0;
   min-height: 0;
+  flex: 1;
   overflow: hidden;
 }
 /* A review in the panel is the thing to read: it gets the wider column. */
@@ -31,9 +34,6 @@
   grid-template-rows: minmax(0, 1fr);
   min-height: 18rem;
   min-width: 0;
-  border: 1px solid
-    color-mix(in oklab, var(--color-base-content) 12%, transparent);
-  border-radius: var(--radius-box);
   overflow: hidden;
 }
 /* The zoom controls and the map sit inside the pane, inset from its edge. */
@@ -51,6 +51,9 @@
   min-width: 0;
   min-height: 0;
   overflow: auto;
+  /* One hairline divides the graph from the panel; neither is boxed. */
+  padding-inline-start: var(--spacing-sm);
+  border-inline-start: 1px solid var(--wf-line);
 }
 
 /* The run is drawn on the editor's own canvas: its cards say where it stands. */
@@ -192,5 +195,7 @@
   }
   .wf-run-view-panel {
     overflow: visible;
+    padding-inline-start: 0;
+    border-inline-start: 0;
   }
 }

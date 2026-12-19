@@ -2,6 +2,7 @@ import { Monogram } from "@fungi.computer/caps/components/monogram";
 import { isSigilName, Sigil } from "@fungi.computer/sigils";
 import {
   Box,
+  Braces,
   Check,
   Clock,
   GitBranch,
@@ -39,10 +40,12 @@ export function WorkflowMark({
             ? Repeat
             : kind === "map"
               ? List
-              : kind === "transform"
-                ? SlidersHorizontal
-                : kind === "input"
-                  ? ArrowDownToLine
-                  : Box;
+              : kind === "code"
+                ? Braces
+                : kind === "transform"
+                  ? SlidersHorizontal
+                  : kind === "input"
+                    ? ArrowDownToLine
+                    : Box;
   return <Glyph className="wf-control-mark" size={16} aria-hidden="true" />;
 }

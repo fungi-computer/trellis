@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { Json } from "@fungi.computer/braid";
 import type { RunStep } from "./run-state.js";
 import { chosenWords } from "./choice-words.js";
+import { stepFailureWords } from "./refusal-words.js";
 import { versionRelativeTime } from "../history/relative-time.js";
 
 export type ReadMedia = (path: string, signal: AbortSignal) => Promise<Blob>;
@@ -182,9 +183,7 @@ export function StepOutput({
           ))
         : null}
       {step.state === "failed" ? (
-        <OutputError
-          error={step.errorMessage ?? step.refusal ?? "This step failed."}
-        />
+        <OutputError error={stepFailureWords(step) ?? "This step failed."} />
       ) : null}
       {step.state === "complete" && step.output === undefined ? (
         <p className="wf-muted">No output was recorded for this step.</p>

@@ -323,8 +323,10 @@ export function WorkflowWorkspace({
   // does, so a failure is shown once and never both.
   const libraryPanelShown =
     scope.kind === "all-workflows" || scope.kind === "all-runs";
+  // The Templates page says it beside Use, where it matters.
+  const libraryCauseShown = libraryPanelShown || scope.kind === "templates";
   useEffect(() => {
-    if (!libraryError || viewingSchedules || libraryPanelShown) return;
+    if (!libraryError || viewingSchedules || libraryCauseShown) return;
     return offer(libraryError.message, {
       label: "Retry",
       onSelect: refreshLibrary,
@@ -333,7 +335,7 @@ export function WorkflowWorkspace({
   }, [
     libraryError,
     viewingSchedules,
-    libraryPanelShown,
+    libraryCauseShown,
     offer,
     refreshLibrary,
   ]);
@@ -751,6 +753,11 @@ export function WorkflowWorkspace({
             onUse={choose}
             onFail={fail}
             requestAccess={permissions ? approveGit : undefined}
+            unavailable={
+              libraryError && !Array.isArray(library)
+                ? { message: libraryError.message, onRetry: refreshLibrary }
+                : undefined
+            }
           />
         </>
       ) : null}

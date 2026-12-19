@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import * as S from "effect/Schema";
 import * as z from "zod";
-import { describeAppError } from "@fungi.computer/agar/errors";
 import { workflowDefinitionSchema } from "@fungi.computer/braid";
 import { Button } from "@fungi.computer/caps/components/button";
+import { Status } from "@fungi.computer/caps/components/status";
 import { Card, CardContent } from "@fungi.computer/caps/components/card";
 import { Monogram } from "@fungi.computer/caps/components/monogram";
 import { Sigil } from "@fungi.computer/sigils";
@@ -16,6 +16,7 @@ import bonsaiBuildOnMerge from "../../templates/bonsai-build-on-merge.json";
 import { templateDefinition } from "./template-draft.js";
 import { MiniCanvas } from "./mini-canvas.js";
 import { definitionAppIds } from "../../backend/catalog.js";
+import { workflowFailureMessage } from "../editor/load-cause.js";
 import type { WorkflowClient } from "../workflow-client.js";
 const templates = [
   review,
@@ -38,7 +39,7 @@ function templateFailure(cause: unknown): string {
   // template-draft names the missing App in its own sentence.
   if (cause instanceof Error && cause.message.startsWith("Install the App"))
     return cause.message;
-  return `Couldn’t create this workflow: ${describeAppError(cause).message}`;
+  return workflowFailureMessage("Couldn’t create this workflow", cause);
 }
 
 /** Turn one bundled template into a draft against the Apps installed now. */
@@ -63,6 +64,7 @@ export function Templates({
   onUse,
   onFail,
   requestAccess,
+  unavailable,
 }: {
   client: WorkflowClient;
   onUse: (id: string) => void;
@@ -73,6 +75,11 @@ export function Templates({
    * a declined or failed ask is told once through `onFail`.
    */
   requestAccess?: (() => Promise<boolean>) | undefined;
+  /**
+   * Why the workflow library cannot be read right now. A template needs the
+   * library to save into, so Use is not offered and the cause is said once.
+   */
+  unavailable?: Readonly<{ message: string; onRetry: () => void }> | undefined;
 }) {
   const [busy, setBusy] = useState(false);
   // The installed Apps decide which templates are offered; until the answer
@@ -123,6 +130,17 @@ export function Templates({
         Each one opens on the canvas as a draft. Nothing runs until you switch
         it on.
       </p>
+      {unavailable ? (
+        <div className="wf-notice-row" role="status">
+          <Status glyph="dot" tone="warning" />
+          <span className="wf-notice-copy" title={unavailable.message}>
+            {unavailable.message}
+          </span>
+          <Button size="sm" variant="outline" onClick={unavailable.onRetry}>
+            Retry
+          </Button>
+        </div>
+      ) : null}
       <div className="wf-templates">
         {offered.map((template) => (
           <Card key={template.id}>
@@ -165,7 +183,7 @@ export function Templates({
               <Button
                 variant="outline"
                 className="mt-auto self-start"
-                disabled={busy}
+                disabled={busy || unavailable !== undefined}
                 onClick={() => void useTemplate(template)}
               >
                 Use template
