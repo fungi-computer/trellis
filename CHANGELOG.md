@@ -1,5 +1,22 @@
 # @fungi.computer/trellis
 
+## 0.38.3
+
+### Patch Changes
+
+- Changes since 0.38.2:
+
+  - fix(apps): preserve working windows during authority recovery
+  - fix(trellis): import refusals through the backend definition
+  - fix(apps): refresh stale method selections before retrying
+
+- Updated dependencies
+  - @fungi.computer/agar@0.45.14
+  - @fungi.computer/agar-browser@0.3.41
+  - @fungi.computer/braid@0.9.2
+  - @fungi.computer/workflows-wire@0.7.99
+  - @fungi.computer/shiitake-extensions@0.17.68
+
 ## 0.38.2
 
 ### Patch Changes

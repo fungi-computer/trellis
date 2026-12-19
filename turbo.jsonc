@@ -7,12 +7,14 @@
         "$TURBO_ROOT$/tooling/deployment/journey/{surface-driver.ts,error-text.d.mts}",
       ],
     },
-    // Unit metadata readers also reach the App scripts and their imported sources.
+    // Metadata readers reach sibling Apps; refusal presentation reads Hub's
+    // response owner and its built dependencies.
     "test:unit": {
       "dependsOn": [
         "build",
         "@fungi.computer/computer-contract#build",
         "@fungi.computer/darkroom#build",
+        "@fungi.computer/hub#build",
         "@fungi.computer/oyster#build",
       ],
       "inputs": [

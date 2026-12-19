@@ -1,5 +1,6 @@
 import { workflowIdSchema } from "@fungi.computer/braid";
 import * as S from "effect/Schema";
+import { AppMethodRefusal } from "@fungi.computer/agar/backend-definition";
 import { countingGit } from "@fungi.computer/agar/read-copy";
 import { sha256DigestSchema } from "@fungi.computer/puffball/effect";
 import type { GitBinding } from "@fungi.computer/agar/git";
@@ -94,7 +95,11 @@ export function createWorkflowLibrary({
   >;
 }) {
   function requireGit() {
-    if (!gitAccess) throw new Error("Git access is not granted");
+    if (!gitAccess)
+      throw new AppMethodRefusal(
+        "forbidden",
+        "Trellis needs Git access to read the workflow library",
+      );
     return gitAccess;
   }
   function requireActor() {
