@@ -80,9 +80,17 @@ function decodeCatalog(input: unknown) {
 }
 export type WorkflowTransport = z.output<typeof appMethods.schema>;
 export function openWorkflows(capabilities: CapabilityDirectory) {
-  return workflowClient(capabilities.require(appMethods), {
-    list: () => capabilities.require(agentList).list(),
-  });
+  // Approving permissions replaces every capability handle, so each call reads
+  // the current one rather than keeping the handle this client started with.
+  return workflowClient(
+    {
+      call: (method, input) =>
+        capabilities.require(appMethods).call(method, input),
+    },
+    {
+      list: () => capabilities.require(agentList).list(),
+    },
+  );
 }
 /** The App method schemas decode the wire; the graph owner decodes definitions. */
 export function workflowClient(
@@ -111,7 +119,7 @@ export function workflowClient(
       if (reply.done) return;
       cursor = reply.cursor;
     }
-    throw new Error("Workflow copies are still rebuilding; retry.");
+    throw new LoadFailure({ kind: "rebuilding" });
   }
   async function listing() {
     const page = await call(
@@ -303,8 +311,7 @@ export function workflowClient(
     async rebuildCopies() {
       await rebuild();
       const listed = await listing();
-      if (!Array.isArray(listed))
-        throw new Error("Workflow copies changed during rebuild; retry.");
+      if (!Array.isArray(listed)) throw new LoadFailure({ kind: "rebuilding" });
       return listed;
     },
     async createDraft(name: string, draft: Draft) {

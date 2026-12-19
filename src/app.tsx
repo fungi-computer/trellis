@@ -5,7 +5,7 @@ import { useAppContext } from "@fungi.computer/agar/react";
 import { type AppMountState } from "@fungi.computer/agar-browser/react";
 import { Loader } from "@fungi.computer/caps/components/loader";
 import { Sigil } from "@fungi.computer/sigils";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ChromeProvider } from "@fungi.computer/agar/react";
 import { WorkflowWorkspace } from "./workspace.js";
 import { openWorkflows } from "./workflow-client.js";
@@ -106,12 +106,18 @@ export function WorkflowApp({
 /** The connected App surface, also used by the local method-transport proof. */
 export function WorkflowView({ app }: { app: AppRoot | null }) {
   const openRequest = useAppContext(app)?.openRequest;
+  // Approving permissions replaces the App's capabilities; read the library
+  // again through the new grant instead of the one that is gone.
+  const grants = useSyncExternalStore(
+    (listener) => app?.capabilities.subscribe(listener) ?? (() => undefined),
+    () => app?.capabilities.version ?? 0,
+  );
   const client = useMemo(
     () =>
       app?.capabilities.has(appMethods)
         ? openWorkflows(app.capabilities)
         : null,
-    [app],
+    [app, grants],
   );
   const readMedia = useMemo<ReadMedia | undefined>(
     () =>
