@@ -1,5 +1,14 @@
 # @fungi.computer/trellis
 
+## 0.37.2
+
+### Patch Changes
+
+- Changes since 0.37.1:
+
+  - fix(trellis): keep cards without a saved position clear of the ones that
+    have one
+
 ## 0.37.1
 
 ### Patch Changes

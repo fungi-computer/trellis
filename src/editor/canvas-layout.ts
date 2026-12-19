@@ -84,19 +84,39 @@ export function placeNodes(
       Math.max(...ids.filter((id) => column(id) === depth).map(acrossOf)) +
       gap.across;
   }
-  for (const id of ids) {
+  // A saved card stays where the person put it, and it takes up room: every
+  // unplaced card below is moved clear of it, never drawn on top of it.
+  const taken: { x: number; y: number; width: number; height: number }[] = [];
+  for (const id of ids)
     if (Object.hasOwn(saved, id)) {
-      placed.set(id, saved[id]);
-      continue;
+      const point = saved[id];
+      placed.set(id, point);
+      taken.push({ ...point, ...size(id) });
     }
-    const depth = column(id);
-    const along = used.get(depth) ?? margin;
-    used.set(depth, along + alongOf(id) + gap.along);
-    const across = columnStart.get(depth) ?? margin;
-    placed.set(
-      id,
-      horizontal ? { x: across, y: along } : { x: along, y: across },
+  const collides = (point: Point, id: string) =>
+    taken.find(
+      (box) =>
+        point.x < box.x + box.width + gap.across &&
+        box.x < point.x + size(id).width + gap.across &&
+        point.y < box.y + box.height + gap.along &&
+        box.y < point.y + size(id).height + gap.along,
     );
+  for (const id of ids) {
+    if (placed.has(id)) continue;
+    const depth = column(id);
+    const across = columnStart.get(depth) ?? margin;
+    let along = used.get(depth) ?? margin;
+    const at = (offset: number): Point =>
+      horizontal ? { x: across, y: offset } : { x: offset, y: across };
+    for (
+      let hit = collides(at(along), id);
+      hit !== undefined;
+      hit = collides(at(along), id)
+    )
+      along = (horizontal ? hit.y + hit.height : hit.x + hit.width) + gap.along;
+    used.set(depth, along + alongOf(id) + gap.along);
+    placed.set(id, at(along));
+    taken.push({ ...at(along), ...size(id) });
   }
   return placed;
 }
