@@ -1,5 +1,13 @@
 # @fungi.computer/trellis
 
+## 0.38.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/braid@0.9.1
+  - @fungi.computer/workflows-wire@0.7.98
+
 ## 0.38.0
 
 ### Minor Changes
