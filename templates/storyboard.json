@@ -139,7 +139,7 @@
         "title": "Video model bounds",
         "app": "prints",
         "method": "listModels",
-        "methodDigest": "sha256:7fba728061b9f444f309bbcf70339dd2bb55a270b2aa398d9bddee1b7aff1e9f",
+        "methodDigest": "sha256:5e09b591a682f9254c59d649cd98d0101bc309b1910ac7184558bbaba351a2e1",
         "values": {}
       },
       {
@@ -985,7 +985,7 @@
             "title": "Voice the beat",
             "app": "prints",
             "method": "speakDialogue",
-            "methodDigest": "sha256:2edc508d2283abf6aeaaabc13347a43a2055bebc53fe0595d9a9f5d342beabd3",
+            "methodDigest": "sha256:7ba08a42682c7f09e5a968e01dc27d28f8bb23d611bbe1579e6b4d3798205020",
             "values": {
               "lines": {
                 "from": {
@@ -1278,7 +1278,7 @@
             "title": "Animate the panel",
             "app": "prints",
             "method": "generateVideo",
-            "methodDigest": "sha256:53172bbc66ddc2f1d55406faeb5ff57a8ef34d0d971c656557963dbdd28a5295",
+            "methodDigest": "sha256:65f439d88d506f1e5cd60b6b4e0099aa09a13265fdfc2fd037790277d17382e9",
             "values": {
               "settings": {
                 "from": {
@@ -1294,7 +1294,7 @@
             "title": "Lay audio under clip",
             "app": "prints",
             "method": "combineAudio",
-            "methodDigest": "sha256:70d67c5c1dc401496f67d9941486ed6a31173a7f81e8841e623205bbde49cfbf",
+            "methodDigest": "sha256:ad4253c5e13696b7d8c66c5628a703241935c77783fa075b25164424b5288e24",
             "values": {
               "videoPrintId": {
                 "from": {
@@ -1710,7 +1710,7 @@
             "title": "Generate the panel",
             "app": "prints",
             "method": "generateImage",
-            "methodDigest": "sha256:1ac24d16f741e0b3f43e44549af6a5fb86f0ec080b08c3b137e219e2d6f0a24e",
+            "methodDigest": "sha256:b92a5f3e71acedd2cf0b9ea203a3f7ad5bc8a8b2377cf1da01d3f1a67a22f33d",
             "values": {
               "settings": {
                 "object": {
