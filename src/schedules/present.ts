@@ -6,7 +6,14 @@ import type { WorkflowSchedule } from "./page.js";
 
 export type ScheduleAction = "pause" | "resume" | "delete";
 export type ScheduleSubject =
-  | { kind: "workflow"; row: WorkflowSchedule }
+  | {
+      kind: "workflow";
+      row: WorkflowSchedule;
+      /** The workflow's own title; the row carries only its id. */
+      workflowTitle?: string | undefined;
+      /** Where this schedule falls in its list, for a name when there is no title. */
+      position?: number | undefined;
+    }
   | {
       kind: "agent";
       row: AgentScheduleRow;
@@ -44,7 +51,7 @@ export function presentSchedule(
     subject.kind === "workflow" ? "trellis" : loop ? "loop" : "schedule";
   const title =
     subject.kind === "workflow"
-      ? subject.row.workflowId
+      ? (subject.workflowTitle ?? `Schedule ${String(subject.position ?? 1)}`)
       : subject.row.schedule.prompt;
   const repeats = record.cron
     ? cadenceWords(record.cron.expression)

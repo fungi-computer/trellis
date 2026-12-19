@@ -193,6 +193,19 @@ body,
   margin: 0;
   font-size: var(--text-xs);
 }
+.wf-output-error {
+  min-width: 0;
+  max-width: 100%;
+}
+.wf-output-error pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  max-height: 12rem;
+  overflow: auto;
+  margin: 0;
+  font-size: var(--text-xs);
+}
 .wf-output-preview img,
 .wf-output-preview video {
   display: block;

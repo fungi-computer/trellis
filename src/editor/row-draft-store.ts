@@ -227,28 +227,9 @@ export function rowDraftStore(
       }));
     },
     async publish(revision, signal) {
-      const result = await client.publishWorkflow(workflowId, revision);
-      if (result.kind === "publishing_elsewhere")
-        throw new AppError(
-          "This draft is already publishing in another window.",
-          { code: "CONFLICT", retryable: true, cause: result },
-        );
-      if (result.kind === "conflict")
-        throw new AppError(
-          "This draft changed elsewhere. Reload before publishing.",
-          { code: "CONFLICT", retryable: false },
-        );
-      if (result.kind === "invalid")
-        throw new AppError(
-          result.issues.map((issue) => issue.message).join("; "),
-          { code: "INVALID_ARGUMENT", retryable: false },
-        );
-      if (result.kind === "publishing") {
-        pendingPublication = result.publicationId;
-        return observePublication(result.publicationId, signal);
-      }
-      if (result.kind === "failed") throw publicationFailure(result);
-      return result.version;
+      const version = await publishVersion(revision, signal);
+      onSaved?.();
+      return version;
     },
     async checkPublication(signal) {
       if (pendingPublication === null)
@@ -256,7 +237,33 @@ export function rowDraftStore(
           code: "INVALID_ARGUMENT",
           retryable: false,
         });
-      return observePublication(pendingPublication, signal);
+      const version = await observePublication(pendingPublication, signal);
+      onSaved?.();
+      return version;
     },
   };
+  async function publishVersion(revision: number, signal?: AbortSignal) {
+    const result = await client.publishWorkflow(workflowId, revision);
+    if (result.kind === "publishing_elsewhere")
+      throw new AppError(
+        "This draft is already publishing in another window.",
+        { code: "CONFLICT", retryable: true, cause: result },
+      );
+    if (result.kind === "conflict")
+      throw new AppError(
+        "This draft changed elsewhere. Reload before publishing.",
+        { code: "CONFLICT", retryable: false },
+      );
+    if (result.kind === "invalid")
+      throw new AppError(
+        result.issues.map((issue) => issue.message).join("; "),
+        { code: "INVALID_ARGUMENT", retryable: false },
+      );
+    if (result.kind === "publishing") {
+      pendingPublication = result.publicationId;
+      return observePublication(result.publicationId, signal);
+    }
+    if (result.kind === "failed") throw publicationFailure(result);
+    return result.version;
+  }
 }

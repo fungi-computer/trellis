@@ -1,5 +1,24 @@
 # @fungi.computer/trellis
 
+## 0.35.6
+
+### Patch Changes
+
+- Changes since 0.35.5:
+
+  - fix(trellis): show failed steps, published state, wrapped failures and
+    schedule names
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.3.33
+  - @fungi.computer/agar@0.45.6
+  - @fungi.computer/caps@0.23.2
+  - @fungi.computer/braid@0.8.5
+  - @fungi.computer/workflows-wire@0.7.89
+  - @fungi.computer/shiitake-extensions@0.17.58
+
 ## 0.35.5
 
 ### Patch Changes

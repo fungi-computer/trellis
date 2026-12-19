@@ -237,6 +237,7 @@ export function Schedules({
     kind: "loading",
   });
   const [agents, setAgents] = useState<Read<AgentGroup>>({ kind: "loading" });
+  const [titles, setTitles] = useState<ReadonlyMap<string, string>>(new Map());
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState<ScheduleAction | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -269,6 +270,16 @@ export function Schedules({
     setAgents({ kind: "loading" });
     setConfirmation(null);
     setPending(null);
+    // A schedule row carries only its workflow's id; the title comes from the library.
+    void client.listWorkflows().then(
+      (items) => {
+        if (current() && Array.isArray(items))
+          setTitles(
+            new Map(items.map((item) => [item.workflowId, item.title])),
+          );
+      },
+      () => undefined,
+    );
     void client
       .listTriggers({ limit: 100 })
       .then((page) => {
@@ -353,7 +364,14 @@ export function Schedules({
       page: workflow,
       entries:
         workflow.kind === "ready"
-          ? workflow.rows.map((row) => entry({ kind: "workflow", row }))
+          ? workflow.rows.map((row, index) =>
+              entry({
+                kind: "workflow",
+                row,
+                workflowTitle: titles.get(row.workflowId),
+                position: index + 1,
+              }),
+            )
           : [],
       empty: "No Workflow schedules yet.",
     },

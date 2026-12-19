@@ -114,7 +114,7 @@ export function OutputPreview({
 /** Recorded diagnostics remain available without duplicating an active error alert. */
 export function OutputError({ error }: { error: Json }) {
   return (
-    <details>
+    <details className="wf-output-error">
       <summary>Failure details</summary>
       <pre>{outputErrorText(error)}</pre>
     </details>

@@ -257,6 +257,14 @@ export function WorkflowWorkspace({
   const refreshLibrary = useCallback(() => {
     setAttempt((value) => value + 1);
   }, []);
+  // Coming back to the library reads it again: a run or publish made in the
+  // editor happened after the list was last drawn.
+  const libraryScope = scope.kind === "all-workflows";
+  const wasLibraryScope = useRef(libraryScope);
+  useEffect(() => {
+    if (libraryScope && !wasLibraryScope.current) refreshLibrary();
+    wasLibraryScope.current = libraryScope;
+  }, [libraryScope, refreshLibrary]);
   const store = useMemo(
     () =>
       editorWorkflowId
