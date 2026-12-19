@@ -1,5 +1,13 @@
 # @fungi.computer/trellis
 
+## 0.38.2
+
+### Patch Changes
+
+- Changes since 0.38.1:
+
+  - fix(trellis): qualify the single-page workflow journey
+
 ## 0.38.1
 
 ### Patch Changes

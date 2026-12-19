@@ -13,10 +13,12 @@ const frame = (
   scope: "all-workflows" | "templates",
   pinned = false,
 ) => (
-  <div className="trellis">
-    <ChromeFrame pinned={pinned}>
-      <WorkflowWorkspace client={client} initialScope={{ kind: scope }} />
-    </ChromeFrame>
+  <div style={{ height: "100vh" }}>
+    <div className="trellis">
+      <ChromeFrame pinned={pinned}>
+        <WorkflowWorkspace client={client} initialScope={{ kind: scope }} />
+      </ChromeFrame>
+    </div>
   </div>
 );
 
