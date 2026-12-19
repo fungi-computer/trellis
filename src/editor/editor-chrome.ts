@@ -119,6 +119,9 @@ export function editorChrome(
                 ? ("primary" as const)
                 : ("outline" as const),
             disabled: !state.runnable,
+            hint: !state.runnable
+              ? "Publish a version to run this workflow."
+              : undefined,
             run: actions.run,
           },
         ]
@@ -180,6 +183,9 @@ export function editorChrome(
                 : state.hasRunPanel
                   ? ("outline" as const)
                   : ("primary" as const),
+              hint: !state.runnable
+                ? "Publish a version to run this workflow."
+                : undefined,
               disabled: blocked,
               run: () => {
                 actions.publish(false);
@@ -193,6 +199,9 @@ export function editorChrome(
                       ? "Publishing & running…"
                       : "Publish & run",
                     variant: "primary" as const,
+                    hint: !state.runnable
+                      ? "Publish a version to run this workflow."
+                      : undefined,
                     disabled: blocked,
                     run: () => {
                       actions.publish(true);

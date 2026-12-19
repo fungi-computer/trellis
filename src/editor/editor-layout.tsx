@@ -1,3 +1,4 @@
+import { AppStatusBar } from "@fungi.computer/caps/blocks/app-status-bar";
 import {
   Tabs,
   TabsContent,
@@ -16,7 +17,7 @@ const widest = 560;
 /** Below this a phone shows the canvas or the panel, one at a time. */
 const phone = "(max-width: 900px)";
 
-function usePhone() {
+export function useNarrowEditor() {
   const [narrow, setNarrow] = useState(() => window.matchMedia(phone).matches);
   useEffect(() => {
     const query = window.matchMedia(phone);
@@ -43,14 +44,16 @@ export function EditorLayout({
   panelLabel,
   view,
   onView,
+  narrowActions,
 }: {
+  narrowActions?: ReactNode;
   canvas: ReactNode;
   panel: ReactNode;
   panelLabel: string;
   view: EditorView;
   onView: (view: EditorView) => void;
 }) {
-  const narrow = usePhone();
+  const narrow = useNarrowEditor();
   const stage = useRef<HTMLDivElement>(null);
   const [total, setTotal] = useState(0);
   const [panelWidth, setPanelWidth] = useState(defaultPanel);
@@ -76,10 +79,6 @@ export function EditorLayout({
           onView(value === "panel" ? "panel" : "canvas");
         }}
       >
-        <TabsList variant="segmented" aria-label="Editor view">
-          <TabsTrigger value="canvas">Canvas</TabsTrigger>
-          <TabsTrigger value="panel">{panelLabel}</TabsTrigger>
-        </TabsList>
         <TabsContent forceMount value="canvas" className="wf-stage-body">
           {canvas}
         </TabsContent>
@@ -91,6 +90,18 @@ export function EditorLayout({
         >
           {panel}
         </TabsContent>
+        <AppStatusBar
+          className="wf-editor-footer"
+          aria-label="Workflow controls"
+        >
+          <TabsList className="wf-editor-view" aria-label="Editor view">
+            <TabsTrigger value="canvas">Canvas</TabsTrigger>
+            <TabsTrigger value="panel">{panelLabel}</TabsTrigger>
+          </TabsList>
+          <div className="wf-footer-actions" role="group" aria-label="Commands">
+            {narrowActions}
+          </div>
+        </AppStatusBar>
       </Tabs>
     );
   return (

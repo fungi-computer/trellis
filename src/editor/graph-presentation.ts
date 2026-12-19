@@ -174,7 +174,7 @@ export function nodePresentation(
   };
 }
 
-export const inputTitle = "Workflow input";
+export const inputTitle = "Start";
 export const inputMeta = kindWords.input;
 
 /** One line for a loop that stays closed on the canvas. */

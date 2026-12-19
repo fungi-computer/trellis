@@ -1,14 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { DraftDocument } from "./draft-store.js";
 import * as S from "effect/Schema";
 import { defineIdFamily } from "@fungi.computer/cairn/id";
-import {
-  Card,
-  CardHeader,
-  CardContent,
-  CardTitle,
-  CardDescription,
-} from "@fungi.computer/caps/components/card";
 import {
   Combobox,
   ComboboxTrigger,
@@ -25,6 +18,7 @@ import {
   type WorkflowDefinition,
   type Predicate,
 } from "@fungi.computer/braid";
+import { useRunNotice } from "../runs/run-notice.js";
 import { sectionHeading } from "../triggers/section-heading.js";
 import { eventLabel } from "../triggers/event-label.js";
 import { scheduleChoices, scheduleSummary } from "../triggers/schedule.js";
@@ -40,7 +34,7 @@ const triggerIds = defineIdFamily({
 
 type Trigger = NonNullable<WorkflowDefinition["triggers"]>[number];
 
-/** Editing a definition never arms it. The Triggers tab hosts these fields, and its On switch arms what was published. */
+/** Editing a definition never arms it. The Start inspector hosts these fields, and its On switch arms what was published. */
 export function TriggerFields({
   definition,
   catalog,
@@ -73,6 +67,19 @@ export function TriggerFields({
   const issues = validate(definition, catalog).filter(
     (issue) => issue.trigger !== undefined,
   );
+  const notify = useRunNotice();
+  const problem =
+    projection === null
+      ? "Fix the workflow input schema before mapping triggers."
+      : issues
+          .map(
+            (issue) => `${issue.port ? `${issue.port}: ` : ""}${issue.message}`,
+          )
+          .join(" ");
+  useEffect(() => {
+    if (problem) return notify(problem);
+    return undefined;
+  }, [problem, notify]);
   function update(id: string, next: Trigger) {
     onChange({
       ...definition,
@@ -113,18 +120,11 @@ export function TriggerFields({
   }
   return (
     <FieldSet className={sectionHeading} legend="Add or change triggers">
-      {projection === null ? (
-        <p role="alert">
-          Fix the workflow input schema before mapping triggers.
-        </p>
-      ) : null}
       {triggers.map((trigger) => (
-        <Card key={trigger.id} variant="outline" density="compact">
-          <CardHeader>
+        <section key={trigger.id} className="wf-trigger">
+          <header className="wf-trigger-head">
             <div className="flex items-baseline justify-between gap-xs">
-              <CardTitle className="min-w-0 flex-1">
-                {trigger.title ?? trigger.id}
-              </CardTitle>
+              <h3 className="min-w-0 flex-1">{trigger.title ?? trigger.id}</h3>
               <div className="flex shrink-0 items-center gap-xs">
                 <Button
                   type="button"
@@ -158,16 +158,16 @@ export function TriggerFields({
                 </Button>
               </div>
             </div>
-            <CardDescription>
-              {trigger.on === "schedule"
-                ? scheduleSummary(trigger.cron)
-                : trigger.on === "event"
-                  ? `${appName(trigger.app)} · ${eventLabel(trigger.event)}`
-                  : "Webhook"}
-            </CardDescription>
-          </CardHeader>
+          </header>
+          <p className="wf-muted">
+            {trigger.on === "schedule"
+              ? scheduleSummary(trigger.cron)
+              : trigger.on === "event"
+                ? `${appName(trigger.app)} · ${eventLabel(trigger.event)}`
+                : "Webhook"}
+          </p>
           {expanded === trigger.id ? (
-            <CardContent id={`trigger-settings-${trigger.id}`}>
+            <div id={`trigger-settings-${trigger.id}`}>
               <FieldSet legend="Trigger settings">
                 <Field label="Title">
                   <Input
@@ -315,18 +315,10 @@ export function TriggerFields({
                     />
                   ))}
                 </FieldSet>
-                {issues
-                  .filter((issue) => issue.trigger === trigger.id)
-                  .map((issue, index) => (
-                    <p role="alert" key={index}>
-                      {issue.port ? `${issue.port}: ` : ""}
-                      {issue.message}
-                    </p>
-                  ))}
               </FieldSet>
-            </CardContent>
+            </div>
           ) : null}
-        </Card>
+        </section>
       ))}
       <div className="flex flex-wrap gap-xs">
         <Button

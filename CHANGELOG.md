@@ -1,5 +1,22 @@
 # @fungi.computer/trellis
 
+## 0.38.0
+
+### Minor Changes
+
+- Changes since 0.37.2:
+
+  - fix(trellis): keep compact footer actions within their owner
+  - fix(trellis): mount only visible publication notices
+  - fix(trellis): retain accessible workflow command grouping
+  - fix(trellis): compose footer actions from public Caps controls
+  - fix(trellis): give narrow publishing commands footer space
+  - fix(trellis): keep narrow workflow chrome readable
+  - fix(trellis): finish compact Start feedback and guidance
+  - fix(trellis): scope Start feedback to the active editor
+  - fix(trellis): retain trigger details in compact rows
+  - feat(trellis): make workflows a canvas with Start triggers
+
 ## 0.37.2
 
 ### Patch Changes

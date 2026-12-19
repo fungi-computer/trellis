@@ -23,7 +23,7 @@ const pairs = z.array(z.tuple([z.string(), z.string()]));
 /** What turning a workflow on or off from its row came to. */
 export type SwitchOutcome =
   | Readonly<{ kind: "done" }>
-  /** More than one installed App could serve it: the Triggers tab chooses. */
+  /** More than one installed App could serve it: the Start inspector chooses. */
   | Readonly<{ kind: "needs-setup"; message: string }>
   | Readonly<{ kind: "failed"; message: string }>;
 
@@ -189,7 +189,7 @@ export function useWorkflowRows(
             if (matches.length !== 1)
               return {
                 kind: "needs-setup",
-                message: `Choose which ${alias} to use on ${entry.title}’s Triggers tab, then switch it on.`,
+                message: `Select Start in ${entry.title} to choose which ${alias} to use, then switch it on.`,
               };
             bindings[alias] = matches[0].installationId;
           }

@@ -16,7 +16,6 @@ import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import { validate, type Catalog, type PortRef } from "@fungi.computer/braid";
 import {
   useEffect,
-  useId,
   useMemo,
   useRef,
   useCallback,
@@ -39,6 +38,7 @@ import {
   type NodeAddress,
 } from "./graph-address.js";
 import { connect, removeNode } from "./graph.js";
+import { Triggers } from "../triggers/triggers.js";
 import { Inspector } from "./inspector.js";
 import { DraftDiffOverlay } from "./draft-diff-overlay.js";
 import { nodePresentation } from "./graph-presentation.js";
@@ -48,7 +48,11 @@ import {
   PublicationObservationTimeout,
   publicationFailureCopy,
 } from "./draft-store.js";
-import { EditorLayout, type EditorView } from "./editor-layout.js";
+import {
+  EditorLayout,
+  useNarrowEditor,
+  type EditorView,
+} from "./editor-layout.js";
 import { editorChrome } from "./editor-chrome.js";
 import { TestRunPanel } from "./test-run.js";
 import { useTestRun, type TestTarget } from "./use-test-run.js";
@@ -84,8 +88,8 @@ export type WorkflowEditorProps = {
   offer?: (message: string, action: ToastAction) => () => void;
   /** Agent names by id, so a change reads "Added by Moss", not "Added". */
   agentNames?: Readonly<Record<string, string>>;
-  /** The Ask an Agent panel is open: it says what to do next, so the hint waits. */
-  asking?: boolean;
+  /** Secondary workflow actions share the compact phone footer. */
+  narrowActions?: ReactNode;
 };
 /** Adds the editor's commands and status to the header. */
 function ChromeSlot({
@@ -115,8 +119,9 @@ function Editor({
   offer,
   permissions,
   agentNames,
-  asking = false,
+  narrowActions,
 }: WorkflowEditorProps) {
+  const narrow = useNarrowEditor();
   const headerRef = useAppHeaderRef();
   const state = useDraft(store);
   const reportFailure = useRunNotice();
@@ -198,7 +203,6 @@ function Editor({
     definition: state.document?.draft.definition,
     revision: state.document?.revision,
   });
-  const runHintId = useId();
   const [publishing, setPublishing] = useState(false);
   const publication = useRef<AbortController | null>(null);
   const [confirmRestore, setConfirmRestore] = useState(false);
@@ -217,7 +221,10 @@ function Editor({
       publication.current?.abort();
     };
   }, [store]);
-  const [selected, setSelected] = useState<NodeAddress | null>(null);
+  const [selected, setSelected] = useState<NodeAddress | null>({
+    graphId: "root",
+    nodeId: "$input",
+  });
   const inside = useEnteredGraph();
   const [view, setView] = useState<EditorView>("canvas");
   const [showRun, setShowRun] = useState(false);
@@ -296,9 +303,9 @@ function Editor({
     offer,
   ]);
   useEffect(() => {
-    if (publishError && !publicationPaused) return reportFailure(publishError);
+    if (publishError) return reportFailure(publishError);
     return undefined;
-  }, [publishError, publicationPaused, reportFailure]);
+  }, [publishError, reportFailure]);
   const [slow, setSlow] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   useEffect(() => {
@@ -645,15 +652,14 @@ function Editor({
       },
     ),
   };
-  const notes = [
-    state.historyError,
-    state.restoreNotice,
-    state.restoreError,
-    publishError,
-    publishedVersion !== null && unchangedPublished && !readOnly,
-    confirmRestore,
-    runPanel !== undefined && runVersion === undefined,
-  ].some(Boolean);
+  const showPublishedNotice =
+    publishedVersion !== null &&
+    unchangedPublished &&
+    !readOnly &&
+    !publishError;
+  const notes = [state.restoreNotice, showPublishedNotice, confirmRestore].some(
+    Boolean,
+  );
   const searchStatus =
     searchNote ??
     (search?.from && !fits
@@ -666,15 +672,22 @@ function Editor({
   return (
     <main className="wf-editor" data-mode="build" data-view={view} ref={root}>
       <CatalogLoadingProvider value={state.catalogLoading}>
-        <ChromeSlot active={active} parts={chromeParts} />
+        <ChromeSlot
+          active={active}
+          parts={
+            narrow
+              ? {
+                  ...chromeParts,
+                  primary: chromeParts.primary?.filter(
+                    (command) => command.id === "approve-access",
+                  ),
+                }
+              : chromeParts
+          }
+        />
         {versionHistory}
         {notes ? (
           <header className="wf-bar" ref={headerRef}>
-            {publicationPaused && publishError ? (
-              <p role="status" className="wf-bar-note">
-                {publishError}
-              </p>
-            ) : null}
             {readOnly && store.restore && confirmRestore ? (
               <span className="wf-bar-restore-confirm">
                 <p>Replace the current draft with v{state.version}?</p>
@@ -706,17 +719,9 @@ function Editor({
                 {state.restoreNotice}
               </p>
             ) : null}
-            {publishedVersion !== null &&
-            unchangedPublished &&
-            !readOnly &&
-            !publishError ? (
+            {showPublishedNotice ? (
               <p role="status" className="wf-muted wf-bar-note">
                 Published as v{String(publishedVersion)}.
-              </p>
-            ) : null}
-            {runPanel && runVersion === undefined && !asking ? (
-              <p id={runHintId} className="wf-muted wf-bar-note">
-                Publish a version to run this workflow.
               </p>
             ) : null}
           </header>
@@ -724,12 +729,33 @@ function Editor({
         <EditorLayout
           view={view}
           onView={setView}
+          narrowActions={
+            <>
+              {narrowActions}
+              {chromeParts.primary
+                ?.filter((command) => command.id !== "approve-access")
+                .map((command) => (
+                  <Button
+                    key={command.id}
+                    size="xs"
+                    variant={command.variant ?? "outline"}
+                    title={command.hint}
+                    disabled={command.disabled}
+                    onClick={command.run}
+                  >
+                    {command.label}
+                  </Button>
+                ))}
+            </>
+          }
           panelLabel={
             showRun && runPanel
               ? "Run workflow"
-              : selected
-                ? "Step"
-                : "Workflow"
+              : selected?.nodeId === "$input" && selected.graphId === "root"
+                ? "Start"
+                : selected
+                  ? "Step"
+                  : "Workflow"
           }
           canvas={
             <>
@@ -859,6 +885,19 @@ function Editor({
                     selected={selected}
                     {...(readMedia ? { readMedia } : {})}
                   />
+                ) : null}
+                {active &&
+                selected?.graphId === "root" &&
+                selected.nodeId === "$input" &&
+                testTarget &&
+                !readOnly ? (
+                  <div className="wf-pane-body">
+                    <Triggers
+                      client={testTarget.client}
+                      workflowId={testTarget.workflowId}
+                      draftState={state}
+                    />
+                  </div>
                 ) : null}
                 <FieldSet
                   legend={

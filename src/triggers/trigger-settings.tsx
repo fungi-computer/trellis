@@ -1,14 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect } from "react";
 import * as z from "zod";
-import { Button } from "@fungi.computer/caps/components/button";
 import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
-import { canonicalJson, validate } from "@fungi.computer/braid";
+import { canonicalJson } from "@fungi.computer/braid";
 import { TriggerFields } from "../editor/trigger-fields.js";
-import {
-  publicationFailureCopy,
-  type DraftStore,
-} from "../editor/draft-store.js";
-import { useDraft } from "../editor/use-draft.js";
+import type { useDraft } from "../editor/use-draft.js";
+import { useRunNotice } from "../runs/run-notice.js";
 import type { Triggers } from "./workflow-switch.js";
 
 const same = (left: Triggers, right: Triggers) =>
@@ -20,89 +16,35 @@ const same = (left: Triggers, right: Triggers) =>
  * anything: publishing, then the On switch, does that.
  */
 export function TriggerSettings({
-  store,
+  state,
   published,
   onAhead,
-  onChanged,
-  onPublished,
 }: {
-  store: DraftStore;
+  state: ReturnType<typeof useDraft>;
   /** The latest published version's triggers; null when nothing is published. */
   published: Triggers | null;
   /** Whether the draft's triggers differ from the published ones. */
   onAhead: (ahead: boolean) => void;
-  /** The saved draft changed, so the canvas must read it again. */
-  onChanged: () => void;
-  onPublished: () => void;
 }) {
-  const state = useDraft(store);
   const { draft, document } = state;
-  const touched = useRef(false);
-  const changed = useRef(onChanged);
-  changed.current = onChanged;
-  const [publishing, setPublishing] = useState(false);
-  const [publishError, setPublishError] = useState<string | null>(null);
+  const notify = useRunNotice();
+  useEffect(() => {
+    if (state.error) return notify("The draft triggers could not be loaded.");
+    return undefined;
+  }, [state.error, notify]);
   const triggers = draft?.definition.triggers ?? [];
   const ahead =
     published === null ? triggers.length > 0 : !same(triggers, published);
-  const saved = draft !== null && document !== null && draft === document.draft;
   useEffect(() => {
     onAhead(ahead);
-  }, [ahead, onAhead]);
-  useEffect(() => {
-    if (touched.current && saved) {
-      touched.current = false;
-      changed.current();
-    }
-  }, [saved]);
-  useEffect(
-    () => () => {
+    return () => {
       onAhead(false);
-      // The canvas must read what this tab changed, saved or not yet.
-      if (touched.current) changed.current();
-    },
-    [onAhead],
-  );
+    };
+  }, [ahead, onAhead]);
   if (!draft || !document)
-    return state.error ? (
-      <p role="alert">The draft triggers could not be loaded.</p>
-    ) : (
+    return state.error ? null : (
       <LoadingState message="Loading the draft's triggers…" />
     );
-  const next = (state.versions.at(0)?.version ?? 0) + 1;
-  const problems = validate(draft.definition, document.catalog).length;
-  const blocked =
-    publishing ||
-    !saved ||
-    state.saving ||
-    state.conflict ||
-    state.error !== null ||
-    state.catalogLoading ||
-    state.catalogError !== null ||
-    problems > 0;
-  function publish() {
-    if (!store.publish || !document) return;
-    setPublishing(true);
-    setPublishError(null);
-    store
-      .publish(document.revision)
-      .then(
-        (version) => {
-          state.confirmPublication(version, document.draft);
-          state.refreshHistory();
-          onPublished();
-        },
-        (cause: unknown) => {
-          setPublishError(
-            publicationFailureCopy(cause) ??
-              "Couldn't publish: the service couldn't complete this request.",
-          );
-        },
-      )
-      .finally(() => {
-        setPublishing(false);
-      });
-  }
   return (
     <section
       aria-label="Add or change triggers"
@@ -114,34 +56,9 @@ export function TriggerSettings({
         catalog={document.catalog}
         appDisplay={document.appDisplay}
         onChange={(definition) => {
-          touched.current = true;
           state.setDraft({ ...draft, definition });
         }}
       />
-      {ahead ? (
-        <p role="status" className="text-sm text-(--stipe-fg-muted)">
-          {published === null
-            ? "This workflow is not published yet."
-            : "Your trigger changes are not published yet."}{" "}
-          Publish as v{String(next)}, then switch it on.
-        </p>
-      ) : null}
-      {ahead && store.publish ? (
-        <Button
-          variant="primary"
-          className="self-start"
-          disabled={blocked}
-          loading={publishing}
-          onClick={publish}
-        >
-          Publish as v{String(next)}
-        </Button>
-      ) : null}
-      {publishError ? (
-        <p role="alert" className="text-sm">
-          {publishError}
-        </p>
-      ) : null}
     </section>
   );
 }

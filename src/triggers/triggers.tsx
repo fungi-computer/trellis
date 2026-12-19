@@ -15,15 +15,11 @@ import { sectionHeading } from "./section-heading.js";
 import { TriggerSettings } from "./trigger-settings.js";
 import { useEffect, useRef, useState } from "react";
 import { DataList, DataRow } from "@fungi.computer/caps/components/data-list";
-import { Surface } from "@fungi.computer/caps/components/surface";
 import { Field, FieldSet } from "@fungi.computer/caps/components/field";
 import { Select } from "@fungi.computer/caps/components/select";
 import { Switch } from "@fungi.computer/caps/components/switch";
 import { Status } from "@fungi.computer/caps/components/status";
 import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
-import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
-import { Button } from "@fungi.computer/caps/components/button";
-import { FailureLine } from "@fungi.computer/caps/components/failure-line";
 import type { WorkflowClient } from "../workflow-client.js";
 import type {
   RunDelivery,
@@ -32,7 +28,8 @@ import type {
 import { chatKey } from "../runs/run-workflow.js";
 import type { WorkflowDefinition } from "@fungi.computer/braid";
 import { useChrome } from "@fungi.computer/agar/react";
-import type { DraftStore } from "../editor/draft-store.js";
+import type { useDraft } from "../editor/use-draft.js";
+import { useRunNotice } from "../runs/run-notice.js";
 
 /** Presentation port for the selected Workflow's currently declared triggers. */
 export type TriggerRow = {
@@ -155,19 +152,16 @@ export function Triggers({
   client,
   workflowId,
   control,
-  store,
-  onOpenCanvas,
-  onChanged,
+  draftState,
 }: {
   client: WorkflowClient;
   workflowId: string | null;
   control?: TriggerControl;
-  /** The workflow's draft store: with it, triggers can be added and changed here. */
-  store?: DraftStore | null;
-  onOpenCanvas?: () => void;
-  /** The draft or its published versions changed from this tab. */
-  onChanged?: () => void;
+  /** The editor's shared draft state; trigger edits autosave with canvas edits. */
+  draftState?: ReturnType<typeof useDraft>;
 }) {
+  const notify = useRunNotice();
+  const publication = draftState?.versions.at(0)?.version;
   const [loadedControl, setLoadedControl] = useState<TriggerControl | null>(
     null,
   );
@@ -273,7 +267,7 @@ export function Triggers({
       active = false;
       generation.current++;
     };
-  }, [client, workflowId, control, attempt]);
+  }, [client, workflowId, control, attempt, publication]);
   const triggers = definition?.triggers ?? [];
   const state = switchState(triggers, armed);
   const status = definition ? switchStatus(triggers, armed, now) : undefined;
@@ -291,6 +285,31 @@ export function Triggers({
           ],
         },
   );
+  useEffect(() => {
+    if (chatsUnavailable)
+      return notify(
+        "Chats could not be loaded, so triggers switched on now will not report to a chat.",
+      );
+    return undefined;
+  }, [chatsUnavailable, notify]);
+  useEffect(() => {
+    if (error)
+      return notify(error, () => {
+        setAttempt((value) => value + 1);
+      });
+    return undefined;
+  }, [error, notify]);
+  useEffect(() => {
+    if (failures.length) return notify(failureWords(failures, failedVerb));
+    return undefined;
+  }, [failures, failedVerb, notify]);
+  useEffect(() => {
+    const errors = armed.flatMap((row) =>
+      row.lastError ? [row.lastError] : [],
+    );
+    if (errors.length) return notify(errors.join(" "));
+    return undefined;
+  }, [armed, notify]);
   /** Turn every trigger on or off, then read the real state back. */
   async function setOn(on: boolean) {
     if (!triggerControl || !definition || pending) return;
@@ -347,18 +366,11 @@ export function Triggers({
     )
     .sort((a, b) => a.at - b.at)
     .slice(0, 3);
-  const settings = store ? (
+  const settings = draftState ? (
     <TriggerSettings
-      store={store}
+      state={draftState}
       published={definition ? triggers : null}
       onAhead={setAhead}
-      onChanged={() => {
-        onChanged?.();
-      }}
-      onPublished={() => {
-        onChanged?.();
-        setAttempt((value) => value + 1);
-      }}
     />
   ) : null;
   const switchDisabled =
@@ -369,43 +381,26 @@ export function Triggers({
     ahead ||
     state.kind === "unavailable";
   return (
-    <main className="wf-page flex flex-col gap-md">
-      {error ? (
-        <FailureLine
-          message={error}
-          onRetry={() => {
-            setAttempt((value) => value + 1);
-          }}
-        />
-      ) : null}
+    <section
+      aria-label="Start triggers"
+      className="wf-start-triggers flex flex-col gap-sm"
+    >
       {!workflowId ? (
         <p>Choose a workflow to see its triggers.</p>
       ) : unpublished ? (
         <>
-          <EmptyState
-            variant="quiet"
-            title="Not published yet"
-            description="Publish this workflow, then switch it on here to run on a schedule or when an App event happens."
-            actions={
-              onOpenCanvas ? (
-                <Button size="sm" variant="ghost" onClick={onOpenCanvas}>
-                  Open canvas
-                </Button>
-              ) : undefined
-            }
-          />
+          <p>Manual · Run this workflow by hand.</p>
+          <p role="status" className="text-sm text-(--stipe-fg-muted)">
+            Publish this draft to run manually or switch on schedules and App
+            events.
+          </p>
           {settings}
         </>
       ) : !definition ? (
         !error && <LoadingState message="Loading published triggers…" />
       ) : (
         <>
-          <Surface
-            placement="embedded"
-            size="sm"
-            className="p-md"
-            data-workflow-switch
-          >
+          <section data-workflow-switch>
             <div className="flex items-start gap-md">
               <span className="wf-switch" data-mixed={state.kind === "partly"}>
                 <Switch
@@ -442,14 +437,9 @@ export function Triggers({
                     published version.
                   </p>
                 ) : null}
-                {failures.length ? (
-                  <p role="alert" className="text-sm">
-                    {failureWords(failures, failedVerb)}
-                  </p>
-                ) : null}
               </div>
             </div>
-          </Surface>
+          </section>
           {Object.keys(definition.apps).length ? (
             <FieldSet
               className={sectionHeading}
@@ -507,12 +497,6 @@ export function Triggers({
               })}
             </FieldSet>
           ) : null}
-          {chatsUnavailable ? (
-            <p>
-              Chats could not be loaded, so triggers switched on now will not
-              report to a chat.
-            </p>
-          ) : null}
           {chats.length ? (
             <Field
               label="Report to chat"
@@ -536,38 +520,34 @@ export function Triggers({
             </Field>
           ) : null}
           <FieldSet className={sectionHeading} legend="Starts when">
-            <Surface placement="embedded" size="sm">
+            <div>
               <DataList className="@container">
-                <DataRow className="flex flex-wrap items-start">
-                  <div className="min-w-0 flex-1 basis-full @sm:basis-48">
-                    <strong>Manual</strong>
-                    <p>Run the published workflow with its inputs.</p>
-                  </div>
+                <DataRow className="wf-trigger-row">
+                  <strong>Manual</strong>
                   <Status label="Always available" tone="neutral" />
                 </DataRow>
                 {triggers.map((trigger) => {
                   const row = armed.find(
                     (item) => item.triggerId === trigger.id,
                   );
+                  const summary =
+                    trigger.on === "schedule"
+                      ? `Schedule · ${scheduleSummary(trigger.cron)}`
+                      : trigger.on === "event"
+                        ? `App event · ${appName(trigger)} · ${eventLabel(trigger.event)}`
+                        : "Webhook · unavailable";
                   return (
                     <DataRow
                       key={trigger.id}
                       data-trigger-id={trigger.id}
-                      className="flex flex-wrap items-start"
+                      className="wf-trigger-row"
                     >
-                      <div className="min-w-0 flex-1 basis-full @sm:basis-48">
+                      <span className="wf-trigger-copy">
                         <strong>{triggerName(trigger)}</strong>
-                        <p>
-                          {trigger.on === "schedule"
-                            ? `Schedule · ${scheduleSummary(trigger.cron)}`
-                            : trigger.on === "event"
-                              ? `App event · ${appName(trigger)} · ${eventLabel(trigger.event)}`
-                              : "Webhook · unavailable"}
-                        </p>
-                        {row?.lastError ? (
-                          <p role="alert">{row.lastError}</p>
-                        ) : null}
-                      </div>
+                        <span className="wf-muted" title={summary}>
+                          {summary}
+                        </span>
+                      </span>
                       <Status
                         label={
                           trigger.on === "webhook"
@@ -590,7 +570,7 @@ export function Triggers({
                   );
                 })}
               </DataList>
-            </Surface>
+            </div>
           </FieldSet>
           {upcoming.length ? (
             <FieldSet
@@ -613,6 +593,6 @@ export function Triggers({
           {settings}
         </>
       )}
-    </main>
+    </section>
   );
 }

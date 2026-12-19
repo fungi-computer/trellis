@@ -1,3 +1,5 @@
+import { scheduleSummary } from "../triggers/schedule.js";
+import { eventLabel } from "../triggers/event-label.js";
 import { stepFollower } from "./follow-step.js";
 import { useCatalogLoading } from "./catalog-loading.js";
 import * as S from "effect/Schema";
@@ -151,6 +153,7 @@ type CardData = {
   mark?: NodeMark;
   /** Who made the mark, when the Agent that did is named. */
   markedBy?: string | undefined;
+  starts?: string;
   loop?: string;
   /** Opens the loop's body as its own graph. */
   enter?: () => void;
@@ -239,6 +242,7 @@ function NodeCard({ data, selected, id }: NodeProps<Card>) {
               : [],
           )
         : null}
+      {data.starts ? <p className="wf-node-value">{data.starts}</p> : null}
       {data.loop ? (
         <LoopBody
           summary={data.loop}
@@ -522,6 +526,19 @@ export function WorkflowCanvas({
       title: inputTitle,
       kind: "input",
       meta: inputMeta,
+      starts:
+        graphId === "root"
+          ? [
+              "By hand",
+              ...(draft.definition.triggers ?? []).map((trigger) =>
+                trigger.on === "schedule"
+                  ? scheduleSummary(trigger.cron)
+                  : trigger.on === "event"
+                    ? eventLabel(trigger.event)
+                    : "Webhook",
+              ),
+            ].join(" · ")
+          : undefined,
       node: undefined,
       appIcon: undefined,
       appName: undefined,
@@ -584,6 +601,7 @@ export function WorkflowCanvas({
         readMedia,
         title: node.title,
         meta: node.meta,
+        starts: "starts" in node ? node.starts : undefined,
         kind: node.kind,
         node: node.node,
         appIcon: node.appIcon,
