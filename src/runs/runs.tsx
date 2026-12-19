@@ -1,3 +1,4 @@
+import { EmptyRuns, type RunActions } from "./empty-runs.js";
 import { workflowFailureMessage } from "../editor/load-cause.js";
 import { formatMoney } from "@fungi.computer/caps/lib/format-money";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -523,10 +524,9 @@ export function Runs({
   onSelect,
   readMedia,
   openIn,
-  onOpenWorkflows,
-  onOpenEditor,
   onAsk,
-}: {
+  ...actions
+}: RunActions & {
   client: WorkflowClient;
   notify: RunNotify;
   workflowId?: string;
@@ -534,8 +534,6 @@ export function Runs({
   onSelect: (id: string, workflowId: string) => void;
   readMedia?: ReadMedia;
   openIn?: OpenInApp;
-  onOpenWorkflows?: () => void;
-  onOpenEditor?: () => void;
   /** Ask an Agent to change a workflow: opens its canvas on the Ask panel. */
   onAsk?: (workflowId: string) => void;
 }) {
@@ -622,6 +620,16 @@ export function Runs({
         ]
       : [],
   });
+  if (items?.length === 0 && !error)
+    return (
+      <EmptyRuns
+        client={client}
+        notify={notify}
+        workflowId={workflowId}
+        {...actions}
+        onSelect={onSelect}
+      />
+    );
   const showList = !compact || selected === undefined;
   const showDetail = !compact || selected !== undefined;
   return (
@@ -630,29 +638,6 @@ export function Runs({
         {showList ? (
           <Surface placement="embedded" size="sm" className="wf-run-list">
             {!items && !error ? <LoadingState message="Loading runs…" /> : null}
-            {items?.length === 0 ? (
-              <EmptyState
-                headingLevel={3}
-                variant="quiet"
-                title="No runs yet"
-                description={
-                  workflowId
-                    ? "Run this workflow to see each step and its result here."
-                    : "Start a workflow to follow its progress and review its results here."
-                }
-                actions={
-                  workflowId && onOpenEditor ? (
-                    <Button size="sm" variant="ghost" onClick={onOpenEditor}>
-                      Open editor
-                    </Button>
-                  ) : onOpenWorkflows ? (
-                    <Button size="sm" variant="ghost" onClick={onOpenWorkflows}>
-                      Open workflows
-                    </Button>
-                  ) : undefined
-                }
-              />
-            ) : null}
             {(["needs-you", "running", "finished"] as const).map((section) => {
               const rows = (items ?? []).filter(
                 (item) => runSection(runs[item.runId]) === section,

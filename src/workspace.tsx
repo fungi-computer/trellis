@@ -731,11 +731,13 @@ export function WorkflowWorkspace({
           }}
           readMedia={readMedia}
           openIn={openIn}
-          onOpenWorkflows={() => {
-            go({ scope: { kind: "all-workflows" } });
+          workflows={workflows}
+          onCreate={create}
+          onTemplates={() => {
+            go({ scope: { kind: "templates" }, selectedRun: null });
           }}
-          onOpenEditor={() => {
-            go({ tool: "canvas" });
+          onOpenEditor={(owner) => {
+            choose(owner, "canvas");
           }}
           onAsk={(owner) => {
             choose(owner, "canvas");

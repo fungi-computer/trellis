@@ -1,5 +1,20 @@
 # @fungi.computer/trellis
 
+## 0.35.5
+
+### Patch Changes
+
+- Changes since 0.35.4:
+
+  - fix(apps): center empty lists and start a workflow from runs
+
+- Updated dependencies
+  - @fungi.computer/agar@0.45.5
+  - @fungi.computer/agar-browser@0.3.32
+  - @fungi.computer/braid@0.8.4
+  - @fungi.computer/workflows-wire@0.7.88
+  - @fungi.computer/shiitake-extensions@0.17.57
+
 ## 0.35.4
 
 ### Patch Changes
