@@ -1,5 +1,13 @@
 # @fungi.computer/trellis
 
+## 0.36.0
+
+### Minor Changes
+
+- Changes since 0.35.14:
+
+  - feat(trellis): crumbs are a plain path; delete sibling navigation
+
 ## 0.35.14
 
 ### Patch Changes

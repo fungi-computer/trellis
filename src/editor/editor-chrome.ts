@@ -15,6 +15,8 @@ export type EditorChromeState = Readonly<{
   latestVersion: number | undefined;
   /** This draft is identical to a published version. */
   unchangedPublished: boolean;
+  /** The published version this draft is identical to, when there is one. */
+  matchingVersion?: number | undefined;
   durability: "memory" | "persistent";
   /** The draft differs from what is saved. */
   unsaved: boolean;
@@ -46,6 +48,7 @@ export type EditorChromeState = Readonly<{
 export type EditorChromeActions = Readonly<{
   run: () => void;
   restore: () => void;
+  versionHistory: () => void;
   testWorkflow: () => void;
   publish: (runAfter: boolean) => void;
   approveAccess: () => void;
@@ -140,6 +143,15 @@ export function editorChrome(
           },
         ]
       : []),
+    ...(state.latestVersion !== undefined
+      ? [
+          {
+            id: "version-history",
+            label: "Version history…",
+            run: actions.versionHistory,
+          },
+        ]
+      : []),
     ...(readOnly && state.canRestore
       ? [
           {
@@ -215,6 +227,19 @@ export function editorChrome(
         label: saved,
         tone: saved === "Saved" ? ("success" as const) : ("neutral" as const),
       },
+      // Which version this is: the draft, or the published version it matches.
+      ...(readOnly
+        ? []
+        : [
+            {
+              id: "version",
+              label:
+                state.unchangedPublished && state.matchingVersion !== undefined
+                  ? `v${String(state.matchingVersion)}`
+                  : "Draft",
+              tone: "neutral" as const,
+            },
+          ]),
       ...(problems === null
         ? []
         : [

@@ -62,7 +62,7 @@ import {
   type MismatchOffer,
   type StepEntry,
 } from "./step-catalog.js";
-import { versionRelativeTime } from "../history/relative-time.js";
+import { VersionHistory } from "./version-history.js";
 import { CatalogLoadingProvider } from "./catalog-loading.js";
 import { useChrome, type ChromeParts } from "@fungi.computer/agar/react";
 import { loadCauseWords, workflowFailureMessage } from "./load-cause.js";
@@ -87,7 +87,7 @@ export type WorkflowEditorProps = {
   /** The Ask an Agent panel is open: it says what to do next, so the hint waits. */
   asking?: boolean;
 };
-/** Adds the editor's version crumb, commands and status to the header. */
+/** Adds the editor's commands and status to the header. */
 function ChromeSlot({
   active,
   parts,
@@ -202,15 +202,7 @@ function Editor({
   const [publishing, setPublishing] = useState(false);
   const publication = useRef<AbortController | null>(null);
   const [confirmRestore, setConfirmRestore] = useState(false);
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setNow(Date.now());
-    }, 60_000);
-    return () => {
-      window.clearInterval(timer);
-    };
-  }, []);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [publicationPaused, setPublicationPaused] = useState(false);
   const [publishedVersion, setPublishedVersion] = useState<number | null>(null);
@@ -365,37 +357,47 @@ function Editor({
     setConfirmRestore(false);
     state.setVersion(value === "draft" ? undefined : Number(value));
   };
-  // Navigation describes the selected Item, not whether its content has loaded.
-  const navigation: ChromeParts = {
-    crumbs: [
-      {
-        id: "version",
-        label: readOnly
-          ? `v${String(state.version)}`
-          : unchangedPublished
-            ? `v${String(state.matchingPublishedVersion)}`
-            : "Draft",
-        siblings: [
-          { id: "draft", label: "Current draft" },
-          ...state.versions.map((item) => ({
-            id: String(item.version),
-            label:
-              `v${String(item.version)} · ${item.title} · ${versionRelativeTime(item.createdAt, now)}`.slice(
-                0,
-                80,
-              ),
-          })),
-        ],
-        select: (sibling) => {
-          if (sibling !== undefined && !state.restoring) chooseVersion(sibling);
-        },
-      },
-    ],
-  };
+  const versionHistory = (
+    <VersionHistory
+      open={historyOpen}
+      onOpenChange={setHistoryOpen}
+      versions={state.versions}
+      viewing={state.version}
+      onChoose={(value) => {
+        if (!state.restoring) chooseVersion(value);
+      }}
+    />
+  );
   if (!draft || !document)
     return (
       <main className="wf-pane-body">
-        <ChromeSlot active={active} parts={navigation} />
+        {/* The chosen version is named, and a way out of it stays, while it loads. */}
+        <ChromeSlot
+          active={active}
+          parts={{
+            menu:
+              state.versions.length > 0
+                ? [
+                    {
+                      id: "version-history",
+                      label: "Version history…",
+                      run: () => {
+                        setHistoryOpen(true);
+                      },
+                    },
+                  ]
+                : [],
+            status: readOnly
+              ? [
+                  {
+                    id: "saved",
+                    label: `Version ${String(state.version)} · read only`,
+                  },
+                ]
+              : [],
+          }}
+        />
+        {versionHistory}
         {failed ? null : <LoadingState message="Loading workflow…" />}
         {!failed && slow ? (
           <p role="status">
@@ -593,13 +595,13 @@ function Editor({
       });
   };
   const chromeParts: ChromeParts = {
-    ...navigation,
     ...editorChrome(
       {
         version: state.version,
         commit: viewedVersion?.commit,
         latestVersion: state.versions.at(0)?.version,
         unchangedPublished,
+        matchingVersion: state.matchingPublishedVersion,
         durability: document.durability,
         unsaved: state.draft !== state.document?.draft,
         saving: state.saving,
@@ -629,6 +631,9 @@ function Editor({
         },
         restore: () => {
           setConfirmRestore(true);
+        },
+        versionHistory: () => {
+          setHistoryOpen(true);
         },
         testWorkflow: () => {
           setShowRun(false);
@@ -662,6 +667,7 @@ function Editor({
     <main className="wf-editor" data-mode="build" data-view={view} ref={root}>
       <CatalogLoadingProvider value={state.catalogLoading}>
         <ChromeSlot active={active} parts={chromeParts} />
+        {versionHistory}
         {notes ? (
           <header className="wf-bar" ref={headerRef}>
             {publicationPaused && publishError ? (

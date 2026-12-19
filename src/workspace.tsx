@@ -118,10 +118,6 @@ export function WorkflowWorkspace({
     [history],
   );
   const viewingSchedules = scope.kind === "schedules";
-  // Window-local picker recency only. Back never reads this list.
-  const [recent, setRecent] = useState<readonly string[]>(() =>
-    initialScope.kind === "workflow" ? [initialScope.workflowId] : [],
-  );
   const workflowId = scope.kind === "workflow" ? scope.workflowId : null;
   // Keep the draft's autosave lifetime when navigating to another scope.
   const [editorWorkflowId, setEditorWorkflowId] = useState(workflowId);
@@ -175,9 +171,6 @@ export function WorkflowWorkspace({
         tool,
         selectedRun: null,
       });
-      setRecent((current) =>
-        [id, ...current.filter((item) => item !== id)].slice(0, 12),
-      );
       setAttempt((value) => value + 1);
     },
     [history],
@@ -400,51 +393,29 @@ export function WorkflowWorkspace({
     { id: "schedules", label: "Schedules" },
   ] as const;
   const trellis: ChromeCrumb = { id: "home", label: "Trellis", select: home };
-  const scopeCrumb: ChromeCrumb = {
-    id: "scope",
-    label:
-      scope.kind === "workflow"
-        ? (title ?? workflowId ?? "Workflow")
-        : scope.kind === "schedules"
-          ? "Schedules"
-          : scope.kind === "templates"
-            ? "Templates"
-            : scope.kind === "new"
-              ? "New workflow"
-              : scope.kind === "all-workflows"
-                ? "Workflows"
-                : "All runs",
-    siblings: [
-      { id: "all-workflows", label: "Workflows" },
-      { id: "all-runs", label: "All runs" },
-      { id: "schedules", label: "Schedules" },
-      { id: "templates", label: "Templates" },
-      ...recent.flatMap((id) => {
-        const item = workflows.find((item) => item.workflowId === id);
-        // One-character namespace preserves Agar's 64-character id bound.
-        return item ? [{ id: `w${id}`, label: item.title }] : [];
-      }),
-      { id: "new", label: "New workflow" },
-    ],
-    select: (id) => {
-      if (id === undefined) return;
-      if (id === "new") {
-        create();
-        return;
-      }
-      if (
-        id === "all-runs" ||
-        id === "templates" ||
-        id === "all-workflows" ||
-        id === "schedules"
-      ) {
-        go({ scope: { kind: id }, selectedRun: null });
-        return;
-      }
-      const item = workflows.find((item) => `w${item.workflowId}` === id);
-      if (item) choose(item.workflowId);
-    },
-  };
+  // The path is plain text: each crumb is a place Back could have come from,
+  // never a menu of other destinations (the section tabs own those).
+  const scopeLabel =
+    scope.kind === "workflow"
+      ? (title ?? workflowId ?? "Workflow")
+      : scope.kind === "schedules"
+        ? "Schedules"
+        : scope.kind === "templates"
+          ? "Templates"
+          : scope.kind === "new"
+            ? "New workflow"
+            : scope.kind === "all-workflows"
+              ? "Workflows"
+              : "Runs";
+  let scopeCrumb: ChromeCrumb = { id: "scope", label: scopeLabel };
+  // From inside a workflow's Runs, the workflow crumb returns to its canvas.
+  if (scope.kind === "workflow" && tool !== "canvas")
+    scopeCrumb = {
+      ...scopeCrumb,
+      select: () => {
+        go({ tool: "canvas", selectedRun: null });
+      },
+    };
   // Workflows is the home view and its tab is already showing, so it needs no
   // crumb of its own; every other scope and each workflow adds one.
   const crumbs: readonly ChromeCrumb[] = [
@@ -515,7 +486,8 @@ export function WorkflowWorkspace({
           className="wf-sections"
           value={scope.kind}
           onValueChange={(id) => {
-            scopeCrumb.select?.(id);
+            const next = sections.find((item) => item.id === id);
+            if (next) go({ scope: { kind: next.id }, selectedRun: null });
           }}
         >
           <TabsList aria-label="Trellis sections">
@@ -732,9 +704,6 @@ export function WorkflowWorkspace({
             if (current.scope.kind === "all-runs" && current.selectedRun === id)
               history.replace(place);
             else history.push(place);
-            setRecent((items) =>
-              [owner, ...items.filter((item) => item !== owner)].slice(0, 12),
-            );
             setAttempt((value) => value + 1);
           }}
           readMedia={readMedia}
