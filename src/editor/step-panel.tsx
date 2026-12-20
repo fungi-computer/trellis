@@ -1,5 +1,5 @@
 import { useRunNotice } from "../runs/run-notice.js";
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Button } from "@fungi.computer/caps/components/button";
 import {
   DropdownMenu,
@@ -48,6 +48,7 @@ function withTries(
  * `data-problem`); the header only counts them and takes you to the first.
  */
 export function StepPanel({
+  autoFocus,
   node,
   defaultTitle,
   meta,
@@ -57,6 +58,7 @@ export function StepPanel({
   onRemove,
   children,
 }: {
+  autoFocus?: boolean;
   node: Node;
   /** What the step is called until it has a name of its own. */
   defaultTitle: string;
@@ -72,6 +74,15 @@ export function StepPanel({
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const fields = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!autoFocus) return;
+    const field = fields.current?.querySelector<
+      HTMLInputElement | HTMLTextAreaElement
+    >('input:not([disabled]):not([type="hidden"]), textarea:not([disabled])');
+    field?.focus();
+    field?.select();
+  }, [autoFocus, node.id]);
   const notify = useRunNotice();
   const message = loose.map((issue) => issue.message).join("; ");
   const jump = () => {
@@ -145,7 +156,9 @@ export function StepPanel({
           </DropdownMenu>
         </div>
       </header>
-      {children}
+      <div className="contents" ref={fields}>
+        {children}
+      </div>
       {node.kind === "app" ? (
         <FieldSet
           legend="If it fails"

@@ -73,6 +73,8 @@ import { loadCauseWords, workflowFailureMessage } from "./load-cause.js";
 import "./editor.css";
 
 export type WorkflowEditorProps = {
+  /** A newly chosen template opens at its first step's editable fields. */
+  focusFirstStep?: boolean;
   store: DraftStore;
   runPanel?: (version: number | undefined, autoRun?: boolean) => ReactNode;
   /** Only the editor on screen adds its crumbs and commands to the header. */
@@ -111,6 +113,7 @@ type PinIssue = Readonly<{
   offers: readonly MismatchOffer[];
 }>;
 function Editor({
+  focusFirstStep = false,
   store,
   runPanel,
   active,
@@ -244,6 +247,15 @@ function Editor({
   );
   const document = readOnly ? state.published : state.document;
   const draft = readOnly ? state.published?.draft : state.draft;
+  const choseFirstStep = useRef(false);
+  useEffect(() => {
+    if (!focusFirstStep || !draft || choseFirstStep.current) return;
+    choseFirstStep.current = true;
+    const first = draft.definition.nodes.at(0);
+    if (!first) return;
+    setSelected({ graphId: "root", nodeId: first.id });
+    setView("panel");
+  }, [draft, focusFirstStep]);
   const loading = !draft || !document;
   const failed = state.error !== null || state.versionError !== null;
   const actions = useRef(state);
@@ -909,6 +921,7 @@ function Editor({
                   className="wf-inspector-fields"
                 >
                   <Inspector
+                    autoFocus={focusFirstStep && !readOnly}
                     key={selected ? JSON.stringify(selected) : "workflow"}
                     draft={draft}
                     catalog={catalog}

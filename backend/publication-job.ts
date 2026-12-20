@@ -28,6 +28,7 @@ import {
 } from "@fungi.computer/braid";
 import {
   actorLane,
+  memberLane,
   backgroundOriginSchema,
   type BackgroundBinding,
   type BackgroundOrigin,
@@ -627,11 +628,12 @@ export function createPublicationJobs(
     },
     async refused(input: BackgroundSyncRefusal) {
       const refusal = backgroundSyncRefusalSchema.parse(input);
-      const { runner, cleanup } = await runtime(refusal.lane);
+      const lane = memberLane(refusal.memberId);
+      const { runner, cleanup } = await runtime(lane);
       let more: boolean;
       do {
         const result = await runner.failLane({
-          lane: refusal.lane,
+          lane,
           reason: refusal.code,
         });
         more = result.more;

@@ -5,6 +5,8 @@ import { Textarea } from "@fungi.computer/caps/components/textarea";
 import {
   predicateSchema,
   mappingSchema,
+  mappingProjection,
+  ExpressionSyntaxError,
   graphSchema,
   parseProjection,
   methodInputPorts,
@@ -12,9 +14,12 @@ import {
   type Catalog,
   type Issue,
   type Node,
+  type Mapping,
+  type PortSchema,
   type PortRef,
 } from "@fungi.computer/braid";
 import * as S from "effect/Schema";
+import { useState } from "react";
 import { JsonField } from "./value-field.js";
 import { MappingField } from "./mapping-field.js";
 import type { Draft, DraftDocument } from "./draft-store.js";
@@ -35,6 +40,7 @@ import {
 } from "./graph-address.js";
 
 export function Inspector(props: {
+  autoFocus?: boolean;
   draft: Draft;
   catalog: Catalog;
   appDisplay?: DraftDocument["appDisplay"];
@@ -69,6 +75,7 @@ export function Inspector(props: {
 }
 
 function ScopedInspector({
+  autoFocus,
   draft,
   catalog,
   appDisplay,
@@ -78,6 +85,7 @@ function ScopedInspector({
   onRemove,
   onConnect,
 }: {
+  autoFocus?: boolean;
   draft: Draft;
   catalog: Catalog;
   appDisplay?: DraftDocument["appDisplay"];
@@ -182,6 +190,7 @@ function ScopedInspector({
   const presentation = nodePresentation(draft.definition, catalog, node, names);
   return (
     <StepPanel
+      autoFocus={autoFocus}
       node={node}
       defaultTitle={presentation.title}
       meta={presentation.meta}
@@ -373,6 +382,7 @@ function ControlFields({
   sources: readonly PortRef[];
   onChange: (node: Node) => void;
 }) {
+  const [advanced, setAdvanced] = useState(false);
   switch (node.kind) {
     case "code":
       return <CodeFields node={node} onChange={onChange} />;
@@ -405,14 +415,38 @@ function ControlFields({
       );
     case "transform":
       return (
-        <JsonField
-          label="Output mappings"
-          value={node.fields}
-          schema={S.Record(S.String, mappingSchema)}
-          onChange={(fields) => {
-            onChange({ ...node, fields });
-          }}
-        />
+        <>
+          {Object.entries(node.fields).map(([name, value]) => (
+            <MappingField
+              key={name}
+              label={name}
+              schema={transformFieldSchema(value)}
+              value={value}
+              sources={sources}
+              jsonFallback={false}
+              onChange={(next) => {
+                onChange({ ...node, fields: { ...node.fields, [name]: next } });
+              }}
+            />
+          ))}
+          <details
+            onToggle={(event) => {
+              setAdvanced(event.currentTarget.open);
+            }}
+          >
+            <summary>Advanced (JSON)</summary>
+            {advanced ? (
+              <JsonField
+                label="Output mappings"
+                value={node.fields}
+                schema={S.Record(S.String, mappingSchema)}
+                onChange={(fields) => {
+                  onChange({ ...node, fields });
+                }}
+              />
+            ) : null}
+          </details>
+        </>
       );
     case "repeat":
       return (
@@ -536,5 +570,16 @@ function ControlFields({
       return null;
     case "review":
       return null;
+  }
+}
+
+/** Reuse the engine's mapping projection for the output's editing control. */
+function transformFieldSchema(value: Mapping): PortSchema {
+  try {
+    return mappingProjection(value, () => undefined);
+  } catch (cause) {
+    if (!(cause instanceof ExpressionSyntaxError)) throw cause;
+    // Validation names the expression issue; Advanced keeps it editable.
+    return {};
   }
 }

@@ -51,6 +51,11 @@ is sample data (a sample workflow draft), not a live Oyster.
 
 ## Common tasks
 
+Choosing a template opens its first step with the first field selected.
+Transform outputs have named fields; **Advanced (JSON)** keeps the full mappings
+available. Trellis asks for Git access when **Use template** saves the draft,
+without a separate approval row before the gallery.
+
 - Press **Tab** on the **Canvas** to search for a step and add it where the
   pointer is, or drag a wire off a pin and let go to see the steps that take it.
   Wire their typed pins and set inputs in the panel beside the canvas. Trellis

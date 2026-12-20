@@ -1,4 +1,3 @@
-import { GitAccessRow } from "./GitAccessRow.js";
 import {
   createAppHistory,
   type AppRoot,
@@ -118,6 +117,7 @@ export function WorkflowWorkspace({
   const workflowId = scope.kind === "workflow" ? scope.workflowId : null;
   // Keep the draft's autosave lifetime when navigating to another scope.
   const [editorWorkflowId, setEditorWorkflowId] = useState(workflowId);
+  const [templateToEdit, setTemplateToEdit] = useState<string | null>(null);
   const [shareDialog, setShareDialog] = useState<ShareDialog | null>(null);
   // The Ask an Agent panel, and the chat an Agent is building in right now.
   const [askOpen, setAskOpen] = useState(false);
@@ -625,6 +625,7 @@ export function WorkflowWorkspace({
         {store && editorWorkflowId ? (
           <WorkflowEditor
             key={editorWorkflowId}
+            focusFirstStep={templateToEdit === editorWorkflowId}
             store={store}
             active={editing}
             test={{ client, workflowId: editorWorkflowId }}
@@ -737,17 +738,12 @@ export function WorkflowWorkspace({
       {scope.kind === "templates" ||
       (scope.kind === "all-workflows" && needsGit) ? (
         <>
-          {needsGit ? (
-            <GitAccessRow
-              pending={approving}
-              onApprove={() => {
-                void approveGit();
-              }}
-            />
-          ) : null}
           <Templates
             client={client}
-            onUse={choose}
+            onUse={(id) => {
+              setTemplateToEdit(id);
+              choose(id);
+            }}
             onFail={fail}
             requestAccess={permissions ? approveGit : undefined}
             unavailable={
