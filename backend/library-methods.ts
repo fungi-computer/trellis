@@ -216,6 +216,7 @@ export const libraryMethods = {
       "media.generation",
       "computer.writeFile",
       "agent.manage",
+      "agent.read",
       "agent.send",
     ],
     input: z.strictObject({}),

@@ -1,5 +1,13 @@
 # @fungi.computer/trellis
 
+## 0.38.10
+
+### Patch Changes
+
+- Changes since 0.38.9:
+
+  - fix(trellis): declare agent.read on askAgent for its chat ownership check
+
 ## 0.38.9
 
 ### Patch Changes

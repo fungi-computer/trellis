@@ -233,7 +233,7 @@ export function AskAgent({
       if (!capabilityDenied.safeParse(cause).success || !permissions)
         throw cause;
       const outcome = await permissions.requestAppPermissions({
-        agents: ["agent.send"],
+        agents: ["agent.read", "agent.send"],
       });
       if (outcome === "declined")
         throw new Error(
@@ -271,7 +271,7 @@ export function AskAgent({
     if (!permissions)
       throw new Error("This host can't ask for that permission from here.");
     const outcome = await permissions.requestAppPermissions({
-      agents: ["agent.send"],
+      agents: ["agent.read", "agent.send"],
     });
     if (outcome === "declined")
       throw new Error(
