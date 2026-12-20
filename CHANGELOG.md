@@ -1,5 +1,22 @@
 # @fungi.computer/trellis
 
+## 0.38.11
+
+### Patch Changes
+
+- Changes since 0.38.10:
+
+  - fix(tooling): read packed tarballs from the pack task in every proof
+
+- Updated dependencies
+  - @fungi.computer/agar@0.46.4
+  - @fungi.computer/agar-browser@0.3.47
+  - @fungi.computer/braid@0.9.9
+  - @fungi.computer/workflows-wire@0.7.106
+  - @fungi.computer/shiitake-extensions@0.17.75
+  - @fungi.computer/watchdog@0.4.3
+  - @fungi.computer/puffball@0.26.8
+
 ## 0.38.10
 
 ### Patch Changes
