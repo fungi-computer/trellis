@@ -1,5 +1,24 @@
 # @fungi.computer/trellis
 
+## 0.38.6
+
+### Patch Changes
+
+- Changes since 0.38.5:
+
+  - fix(oyster): keep settings and app frames in the shell theme
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.46.0
+  - @fungi.computer/caps@0.24.0
+  - @fungi.computer/sigils@0.4.0
+  - @fungi.computer/agar-browser@0.3.43
+  - @fungi.computer/braid@0.9.5
+  - @fungi.computer/workflows-wire@0.7.102
+  - @fungi.computer/shiitake-extensions@0.17.71
+
 ## 0.38.5
 
 ### Patch Changes
