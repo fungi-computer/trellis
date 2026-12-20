@@ -1,5 +1,23 @@
 # @fungi.computer/trellis
 
+## 0.38.5
+
+### Patch Changes
+
+- Changes since 0.38.4:
+
+  - fix(trellis): refresh templates for reference refusal diagnostics
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.45.15
+  - @fungi.computer/watchdog@0.4.0
+  - @fungi.computer/agar-browser@0.3.42
+  - @fungi.computer/braid@0.9.4
+  - @fungi.computer/workflows-wire@0.7.101
+  - @fungi.computer/puffball@0.26.5
+  - @fungi.computer/shiitake-extensions@0.17.70
+
 ## 0.38.4
 
 ### Patch Changes
