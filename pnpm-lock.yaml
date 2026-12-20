@@ -39,8 +39,8 @@ importers:
         specifier: 0.1.2
         version: 0.1.2
       '@fungi.computer/caps':
-        specifier: 0.24.1
-        version: 0.24.1(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@types/react@18.3.3)(effect@4.0.2)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+        specifier: 0.24.2
+        version: 0.24.2(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@types/react@18.3.3)(effect@4.0.2)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@fungi.computer/maosaico':
         specifier: 0.3.3
         version: 0.3.3(@babel/core@7.29.21)(@babel/template@7.29.17)(@types/react@18.3.3)(react@18.3.1)
@@ -858,8 +858,8 @@ packages:
   '@fungi.computer/capnweb@0.12.0-fungi.2':
     resolution: {integrity: sha512-Xao8WLIHZs/Swc+nah6YG4z/gZt8sE7FHz+esE0r510bRu6S2vjgGaV+D8euzG7/2PVWQnoDvMs4PYB8aKocnw==}
 
-  '@fungi.computer/caps@0.24.1':
-    resolution: {integrity: sha512-3SSMa3E5JcU+WQBw/rw0WXRaVg4UQ8w9Vi2yokSJ0jNtiEoe2JEFppZEbF2XoG29kVK2blC0XHEeuR5cqouODw==}
+  '@fungi.computer/caps@0.24.2':
+    resolution: {integrity: sha512-XNoBE/AXvp2FhD9lYfGUJyCLgCrPUhbO4t2qxGjqRSe7xsgRzJ9dc3ndoFqHdbVyb41P+C3mmW2Wr+CXgW+MZA==}
     peerDependencies:
       '@tanstack/react-form': ^1.33.2
       effect: 4.0.2
@@ -5378,7 +5378,7 @@ snapshots:
 
   '@fungi.computer/capnweb@0.12.0-fungi.2': {}
 
-  '@fungi.computer/caps@0.24.1(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@types/react@18.3.3)(effect@4.0.2)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
+  '@fungi.computer/caps@0.24.2(@tanstack/react-form@1.33.6(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@types/react@18.3.3)(effect@4.0.2)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
       '@base-ui/react': 1.9.0(@types/react@18.3.3)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@fungi.computer/stipe': 0.1.4
