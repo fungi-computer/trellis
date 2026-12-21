@@ -1,5 +1,25 @@
 # @fungi.computer/trellis
 
+## 0.41.0
+
+### Minor Changes
+
+- Changes since 0.40.1:
+
+  - feat(trellis): move root views into the window header
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.48.0
+  - @fungi.computer/caps@0.27.0
+  - @fungi.computer/shiitake-extensions@0.17.84
+  - @fungi.computer/agar-browser@0.4.1
+  - @fungi.computer/braid@0.9.16
+  - @fungi.computer/workflows-wire@0.7.113
+
 ## 0.40.1
 
 ### Patch Changes

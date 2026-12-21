@@ -58,10 +58,6 @@ body,
   padding: var(--spacing-md);
   overflow: auto;
 }
-/* The section tabs share the page's gutter. */
-.wf-sections {
-  padding-inline: var(--spacing-md);
-}
 /* A whole-page empty state centres itself in the space the page has. */
 .wf-pane-empty {
   display: flex;
@@ -237,11 +233,6 @@ body,
   font-size: var(--text-base);
 }
 
-/* The section tabs under the window header are a 32px strip. */
-.wf-sections [role="tablist"] {
-  --tab-height: 2rem;
-}
-
 /* A partly-on workflow is neither on nor off: the switch shows the warning hue. */
 .wf-switch[data-mixed="true"] .caps-switch {
   --caps-control-ink: var(--color-warning);
@@ -254,6 +245,7 @@ body,
 
 /* Workflows home: one 32px row per workflow. */
 .wf-home {
+  padding-block: 0;
   container-type: inline-size;
 }
 /* Every control in the header is as tall as a row. */
@@ -261,9 +253,6 @@ body,
 .wf-home-header .btn {
   height: 2rem;
   min-height: 2rem;
-}
-.wf-home-header [role="tablist"] {
-  --tab-height: 2rem;
 }
 .wf-home-table {
   width: 100%;
@@ -556,28 +545,20 @@ body,
   margin: 0;
   padding-inline: 0;
 }
-.wf-home-header .wf-sections {
-  padding: 0;
-  margin: 0;
-  border: 0;
-}
 .wf-home-header .caps-search-input {
   width: min(18rem, 30cqw);
 }
 .wf-home-header select {
   max-width: 10rem;
 }
-.wf-home-header .wf-new-icon,
 .wf-home-header .wf-filter-open {
   display: none;
 }
 @container (max-width: 40rem) {
   .wf-home-header .caps-search-input,
-  .wf-home-header .wf-new-label,
   .wf-home-header .wf-inline-filter {
     display: none;
   }
-  .wf-home-header .wf-new-icon,
   .wf-home-header .wf-filter-open {
     display: inline-flex;
   }

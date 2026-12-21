@@ -35,8 +35,6 @@ export type HomeActions = Readonly<{
   openRun: (workflowId: string, runId: string) => void;
   /** Turn a workflow on or off; the outcome is the caller's to tell the person. */
   setOn: (workflowId: string, on: boolean) => Promise<SwitchOutcome>;
-  /** Start a new workflow on the canvas. */
-  create: () => void;
   /** Tell the person something went wrong, once, as a toast. */
   fail: (message: string) => void;
 }>;
@@ -49,20 +47,16 @@ export type HomeActions = Readonly<{
 export function WorkflowsHome({
   rows,
   actions,
-  creating,
   filter,
   onFilterChange,
-  views,
   agentSchedules,
   scheduleState = "ready",
   onRetry,
 }: {
   rows: readonly HomeRow[];
   actions: HomeActions;
-  creating: boolean;
   filter: WorkflowFilter;
   onFilterChange: (filter: WorkflowFilter) => void;
-  views?: ReactNode;
   agentSchedules?: ReactNode;
   scheduleState?: "loading" | "incomplete" | "ready";
   onRetry?: () => void;
@@ -118,12 +112,7 @@ export function WorkflowsHome({
     <main className="wf-page wf-home" aria-label="Workflows">
       <AppToolbar
         className="wf-home-header"
-        start={
-          <>
-            {views}
-            {searchControl}
-          </>
-        }
+        start={searchControl}
         end={
           <>
             <span className="wf-inline-filter">{filterControl}</span>
@@ -138,17 +127,6 @@ export function WorkflowsHome({
                 setFilterOpen(true);
               }}
             />
-            <Button
-              variant="primary"
-              disabled={creating}
-              onClick={actions.create}
-              aria-label="New workflow"
-            >
-              <span className="wf-new-label">New workflow</span>
-              <span className="wf-new-icon" aria-hidden="true">
-                +
-              </span>
-            </Button>
           </>
         }
       />

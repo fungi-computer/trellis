@@ -68,6 +68,11 @@ export function createProofHost() {
         title="Trellis"
         data-phone-compact={phone || undefined}
         popover={document.body}
+        {...(current.views === undefined ? {} : { views: current.views })}
+        {...(current.view === undefined ? {} : { view: current.view })}
+        onView={(viewId) => {
+          void activate?.({ kind: "view", viewId });
+        }}
         {...(current.crumbs === undefined ? {} : { crumbs: current.crumbs })}
         {...(current.primary === undefined ? {} : { primary: current.primary })}
         {...(current.menu === undefined ? {} : { menu: current.menu })}

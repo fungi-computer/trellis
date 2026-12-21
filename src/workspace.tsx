@@ -14,14 +14,10 @@ import { typedFailureMessage } from "@fungi.computer/agar/errors";
 import { Toaster, toast } from "@fungi.computer/caps/components/toaster";
 import { RotateCw } from "lucide-react";
 import {
-  Tabs,
-  TabsList,
-  TabsTrigger,
-} from "@fungi.computer/caps/components/tabs";
-import {
   useChrome,
   type ChromeCrumb,
   type ChromeCommand,
+  type ChromeParts,
 } from "@fungi.computer/agar/react";
 import { Button } from "@fungi.computer/caps/components/button";
 import { useNarrowEditor } from "./editor/editor-layout.js";
@@ -394,27 +390,14 @@ export function WorkflowWorkspace({
     { id: "all-workflows", label: "Workflows" },
     { id: "all-runs", label: "Runs" },
   ] as const;
-  const sectionViews = (
-    <Tabs
-      className="wf-sections"
-      value={scope.kind}
-      onValueChange={(id) => {
-        const next = sections.find((item) => item.id === id);
-        if (next) go({ scope: { kind: next.id }, selectedRun: null });
-      }}
-    >
-      <TabsList aria-label="Trellis sections">
-        {sections.map(({ id, label }) => (
-          <TabsTrigger key={id} value={id}>
-            {label}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-    </Tabs>
-  );
+  const showingSections =
+    (scope.kind === "all-runs" && selectedRun === null) ||
+    (scope.kind === "all-workflows" &&
+      !newWorkflow &&
+      (viewingSchedules || (!needsGit && Array.isArray(library))));
   const trellis: ChromeCrumb = { id: "home", label: "Trellis", select: home };
   // The path is plain text: each crumb is a place Back could have come from,
-  // never a menu of other destinations (the section tabs own those).
+  // never a menu of other destinations (the header views own those).
   const scopeLabel =
     scope.kind === "workflow"
       ? (title ?? workflowId ?? "Workflow")
@@ -429,23 +412,26 @@ export function WorkflowWorkspace({
     (item) => item.workflowId === runsWorkflowId,
   );
   const scopeCrumb: ChromeCrumb = { id: "scope", label: scopeLabel };
-  // Workflows is the home view and its tab is already showing, so it needs no
-  // crumb of its own; every other scope and each workflow adds one.
-  const crumbs: readonly ChromeCrumb[] = [
-    trellis,
-    ...(scope.kind === "all-workflows" ? [] : [scopeCrumb]),
-    ...(runsWorkflowId
-      ? [
-          {
-            id: "workflow",
-            label: runsWorkflow?.title ?? runsWorkflowId,
-            select: () => {
-              choose(runsWorkflowId);
-            },
-          },
-        ]
-      : []),
-  ];
+  // The host title names root lists. Detail paths keep the Home crumb and
+  // their workflow/run trail without a second App name in the root header.
+  const crumbs: readonly ChromeCrumb[] =
+    showingSections && runsWorkflowId === undefined
+      ? []
+      : [
+          trellis,
+          ...(scope.kind === "all-workflows" ? [] : [scopeCrumb]),
+          ...(runsWorkflowId
+            ? [
+                {
+                  id: "workflow",
+                  label: runsWorkflow?.title ?? runsWorkflowId,
+                  select: () => {
+                    choose(runsWorkflowId);
+                  },
+                },
+              ]
+            : []),
+        ];
   const editing = scope.kind === "workflow";
   const share = browserActions
     ? [
@@ -499,15 +485,17 @@ export function WorkflowWorkspace({
           },
         ]
       : [];
-  useChrome("workspace", {
+  const newCommand: ChromeCommand = {
+    id: "new",
+    label: "New workflow",
+    variant: "primary",
+    run: create,
+  };
+  const chrome: ChromeParts = {
     crumbs,
-    primary: narrow ? [] : workflowActions,
+    primary: showingSections ? [newCommand] : narrow ? [] : workflowActions,
     menu: [
-      {
-        id: "new",
-        label: "New workflow",
-        run: create,
-      },
+      ...(showingSections ? [] : [newCommand]),
       {
         id: "agent-schedules",
         label: "Agent schedules",
@@ -526,7 +514,23 @@ export function WorkflowWorkspace({
       back: () => history.back(),
       forward: () => history.forward(),
     },
-  });
+  };
+  useChrome(
+    "workspace",
+    showingSections
+      ? {
+          ...chrome,
+          views: {
+            items: sections,
+            value: scope.kind,
+            select: (id) => {
+              const next = sections.find((item) => item.id === id);
+              if (next) go({ scope: { kind: next.id }, selectedRun: null });
+            },
+          },
+        }
+      : chrome,
+  );
   return (
     <RunNoticeContext.Provider value={notifyRunFailure}>
       <Toaster id={actionToaster} />
@@ -541,7 +545,6 @@ export function WorkflowWorkspace({
           onDialog={setShareDialog}
         />
       ) : null}
-      {scope.kind === "all-runs" && selectedRun === null ? sectionViews : null}
       {needsGit && scope.kind === "all-runs" ? (
         <main className="wf-page wf-pane-empty">
           <SetupNotice
@@ -595,13 +598,11 @@ export function WorkflowWorkspace({
       (viewingSchedules || (!needsGit && Array.isArray(library))) ? (
         <WorkflowsHome
           rows={rows}
-          creating={false}
           scheduleState={
             readingFacts ? "loading" : incompleteFacts ? "incomplete" : "ready"
           }
           onRetry={refreshLibrary}
           filter={filter}
-          views={sectionViews}
           onFilterChange={(next) => {
             history.replace({
               ...history.get().current,
@@ -627,7 +628,6 @@ export function WorkflowWorkspace({
               setAttempt((value) => value + 1);
             },
             setOn,
-            create,
             fail,
           }}
         />
