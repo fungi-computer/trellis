@@ -124,7 +124,8 @@ function Editor({
   agentNames,
   narrowActions,
 }: WorkflowEditorProps) {
-  const narrow = useNarrowEditor();
+  const [root, setRoot] = useState<HTMLElement | null>(null);
+  const narrow = useNarrowEditor(root);
   const headerRef = useAppHeaderRef();
   const state = useDraft(store);
   const reportFailure = useRunNotice();
@@ -236,7 +237,6 @@ function Editor({
   const [pinCatalog, setPinCatalog] = useState<Catalog | null>(null);
   const [pinCatalogFailed, setPinCatalogFailed] = useState(false);
   const [pinIssue, setPinIssue] = useState<PinIssue | null>(null);
-  const root = useRef<HTMLElement>(null);
   const flow = useReactFlow();
   const runVersion =
     state.version ?? publishedVersion ?? state.versions.at(0)?.version;
@@ -467,7 +467,7 @@ function Editor({
     if (!readOnly) state.setDraft(next);
   };
   const focusCanvas = () => {
-    root.current?.querySelector<HTMLElement>(".wf-canvas")?.focus();
+    root?.querySelector<HTMLElement>(".wf-canvas")?.focus();
   };
   const closeSearch = () => {
     setSearch(null);
@@ -476,9 +476,7 @@ function Editor({
   };
   /** The middle of the canvas, for what a person asks for without pointing. */
   const centre = (): CanvasPoint => {
-    const box = root.current
-      ?.querySelector(".wf-canvas")
-      ?.getBoundingClientRect();
+    const box = root?.querySelector(".wf-canvas")?.getBoundingClientRect();
     const client = box
       ? { x: box.left + box.width / 2, y: box.top + box.height / 2 }
       : { x: 0, y: 0 };
@@ -511,8 +509,8 @@ function Editor({
     setAutoRunVersion(null);
     setSelected(address);
     setShowRun(false);
-    // A phone shows the step's panel once a step is chosen.
-    if (address) setView("panel");
+    // Select a step or the canvas to edit its fields in a narrow window.
+    setView("panel");
   };
   const remove = ({ graphId, nodeId }: NodeAddress) => {
     if (readOnly) return;
@@ -682,21 +680,14 @@ function Editor({
         ? "Some Apps' steps are not loaded."
         : undefined);
   return (
-    <main className="wf-editor" data-mode="build" data-view={view} ref={root}>
+    <main
+      className="wf-editor"
+      data-mode="build"
+      data-view={view}
+      ref={setRoot}
+    >
       <CatalogLoadingProvider value={state.catalogLoading}>
-        <ChromeSlot
-          active={active}
-          parts={
-            narrow
-              ? {
-                  ...chromeParts,
-                  primary: chromeParts.primary?.filter(
-                    (command) => command.id === "approve-access",
-                  ),
-                }
-              : chromeParts
-          }
-        />
+        <ChromeSlot active={active} parts={chromeParts} />
         {versionHistory}
         {notes ? (
           <header className="wf-bar" ref={headerRef}>
@@ -739,27 +730,10 @@ function Editor({
           </header>
         ) : null}
         <EditorLayout
+          focusFirstField={focusFirstStep && !readOnly}
           view={view}
           onView={setView}
-          narrowActions={
-            <>
-              {narrowActions}
-              {chromeParts.primary
-                ?.filter((command) => command.id !== "approve-access")
-                .map((command) => (
-                  <Button
-                    key={command.id}
-                    size="xs"
-                    variant={command.variant ?? "outline"}
-                    title={command.hint}
-                    disabled={command.disabled}
-                    onClick={command.run}
-                  >
-                    {command.label}
-                  </Button>
-                ))}
-            </>
-          }
+          narrowActions={narrowActions}
           panelLabel={
             showRun && runPanel
               ? "Run workflow"
@@ -772,6 +746,8 @@ function Editor({
           canvas={
             <>
               <WorkflowCanvas
+                narrow={narrow}
+                visibleFraction={view === "panel" ? 0.35 : 1}
                 key={`${String(state.version ?? "draft")}:${scope.graphId}`}
                 readOnly={readOnly}
                 graphId={scope.graphId}
@@ -921,7 +897,11 @@ function Editor({
                   className="wf-inspector-fields"
                 >
                   <Inspector
-                    autoFocus={focusFirstStep && !readOnly}
+                    autoFocus={
+                      focusFirstStep &&
+                      !readOnly &&
+                      (!narrow || view === "panel")
+                    }
                     key={selected ? JSON.stringify(selected) : "workflow"}
                     draft={draft}
                     catalog={catalog}

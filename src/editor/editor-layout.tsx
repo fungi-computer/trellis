@@ -1,42 +1,33 @@
+import { focusStepFields } from "./step-panel.js";
 import { AppStatusBar } from "@fungi.computer/caps/blocks/app-status-bar";
 import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@fungi.computer/caps/components/tabs";
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogClose,
+} from "@fungi.computer/caps/components/dialog";
+import { Button } from "@fungi.computer/caps/components/button";
+import { useContainerWidth } from "@fungi.computer/caps/lib/container-width";
 import { ResizeHandle } from "@fungi.computer/caps/components/resize-handle";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
+import { MaosaicoRank } from "@fungi.computer/maosaico";
 
-/** Which of the two things the editor draws a phone shows. */
+/** Whether a narrow window has its inspector sheet open. */
 export type EditorView = "canvas" | "panel";
 
 const defaultPanel = 360;
 const narrowest = 280;
 const widest = 560;
-/** Below this a phone shows the canvas or the panel, one at a time. */
-const phone = "(max-width: 900px)";
-
-export function useNarrowEditor() {
-  const [narrow, setNarrow] = useState(() => window.matchMedia(phone).matches);
-  useEffect(() => {
-    const query = window.matchMedia(phone);
-    const update = () => {
-      setNarrow(query.matches);
-    };
-    update();
-    query.addEventListener("change", update);
-    return () => {
-      query.removeEventListener("change", update);
-    };
-  }, []);
-  return narrow;
+/** Editor layout follows the App's width, including a floating window. */
+export function useNarrowEditor(element: HTMLElement | null) {
+  const width = useContainerWidth(element);
+  return width !== null && width <= 900;
 }
 
 /**
  * The canvas with one panel at its right: a hairline between them and a
  * handle to widen the panel, no frame, header, collapse or zoom of its own.
- * A phone shows the canvas or the panel, by tab.
+ * A narrow window keeps its canvas visible behind a nonmodal inspector sheet.
  */
 export function EditorLayout({
   canvas,
@@ -45,68 +36,79 @@ export function EditorLayout({
   view,
   onView,
   narrowActions,
+  focusFirstField = false,
 }: {
   narrowActions?: ReactNode;
+  focusFirstField?: boolean;
   canvas: ReactNode;
   panel: ReactNode;
   panelLabel: string;
   view: EditorView;
   onView: (view: EditorView) => void;
 }) {
-  const narrow = useNarrowEditor();
-  const stage = useRef<HTMLDivElement>(null);
-  const [total, setTotal] = useState(0);
+  const popup = useRef<HTMLDivElement>(null);
+  const focusFields = useCallback(() => focusStepFields(popup.current), []);
+  const [stage, setStage] = useState<HTMLDivElement | null>(null);
+  const [canvasBody, setCanvasBody] = useState<HTMLDivElement | null>(null);
+  const total = useContainerWidth(stage) ?? 0;
+  const narrow = total > 0 && total <= 900;
   const [panelWidth, setPanelWidth] = useState(defaultPanel);
   const drag = useRef<{ x: number; width: number } | null>(null);
-  useEffect(() => {
-    const element = stage.current;
-    if (!element) return;
-    const observer = new ResizeObserver(([entry]) => {
-      setTotal(entry.contentRect.width);
-    });
-    observer.observe(element);
-    return () => {
-      observer.disconnect();
-    };
-  }, [narrow]);
   const clamp = (width: number) => Math.min(widest, Math.max(narrowest, width));
   if (narrow)
     return (
-      <Tabs
-        className="wf-stage wf-stage-phone"
-        value={view}
-        onValueChange={(value) => {
-          onView(value === "panel" ? "panel" : "canvas");
-        }}
-      >
-        <TabsContent forceMount value="canvas" className="wf-stage-body">
+      <div className="wf-stage wf-stage-phone" ref={setStage}>
+        <div className="wf-stage-body" ref={setCanvasBody}>
           {canvas}
-        </TabsContent>
-        <TabsContent
-          forceMount
-          value="panel"
-          className="wf-stage-body wf-panel"
-          aria-label={panelLabel}
+        </div>
+        <Dialog
+          modal={false}
+          open={view === "panel"}
+          onOpenChange={(open) => {
+            if (!open) onView("canvas");
+          }}
         >
-          {panel}
-        </TabsContent>
-        <AppStatusBar
-          className="wf-editor-footer"
-          aria-label="Workflow controls"
-        >
-          <TabsList className="wf-editor-view" aria-label="Editor view">
-            <TabsTrigger value="canvas">Canvas</TabsTrigger>
-            <TabsTrigger value="panel">{panelLabel}</TabsTrigger>
-          </TabsList>
-          <div className="wf-footer-actions" role="group" aria-label="Commands">
-            {narrowActions}
-          </div>
-        </AppStatusBar>
-      </Tabs>
+          <DialogContent
+            container={canvasBody}
+            size="sheet"
+            render={<MaosaicoRank layer="dialog" />}
+            className="wf-inspector-sheet"
+            ref={popup}
+            initialFocus={focusFirstField ? focusFields : false}
+          >
+            <header className="wf-sheet-header">
+              <DialogTitle>{panelLabel}</DialogTitle>
+              <DialogClose
+                render={<Button size="xs" variant="ghost" />}
+                aria-label="Close inspector"
+              >
+                Close
+              </DialogClose>
+            </header>
+            {panel}
+          </DialogContent>
+        </Dialog>
+        {narrowActions ? (
+          <AppStatusBar
+            className="wf-editor-footer"
+            aria-label="Workflow controls"
+          >
+            <div
+              className="wf-footer-actions"
+              role="group"
+              aria-label="Commands"
+            >
+              {narrowActions}
+            </div>
+          </AppStatusBar>
+        ) : null}
+      </div>
     );
   return (
-    <div className="wf-stage" ref={stage}>
-      <div className="wf-stage-body">{canvas}</div>
+    <div className="wf-stage" ref={setStage}>
+      <div className="wf-stage-body" ref={setCanvasBody}>
+        {canvas}
+      </div>
       <ResizeHandle
         className="wf-panel-handle"
         aria-label="Panel width"

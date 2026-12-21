@@ -41,6 +41,16 @@ function withTries(
   return { ...node, retry: { attempts } };
 }
 
+/** Select the first editable step field, including when a dialog has just opened. */
+export function focusStepFields(root: ParentNode | null) {
+  const field = root?.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+    '.wf-step-fields input:not([disabled]):not([type="hidden"]), .wf-step-fields textarea:not([disabled])',
+  );
+  field?.focus();
+  field?.select();
+  return field ?? false;
+}
+
 /**
  * The panel for one selected step: its name and where it comes from, a slot
  * for testing it, its fields, what happens when it fails, and a note. A
@@ -74,14 +84,8 @@ export function StepPanel({
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
-  const fields = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!autoFocus) return;
-    const field = fields.current?.querySelector<
-      HTMLInputElement | HTMLTextAreaElement
-    >('input:not([disabled]):not([type="hidden"]), textarea:not([disabled])');
-    field?.focus();
-    field?.select();
+    if (autoFocus) focusStepFields(root.current);
   }, [autoFocus, node.id]);
   const notify = useRunNotice();
   const message = loose.map((issue) => issue.message).join("; ");
@@ -156,9 +160,7 @@ export function StepPanel({
           </DropdownMenu>
         </div>
       </header>
-      <div className="contents" ref={fields}>
-        {children}
-      </div>
+      <div className="wf-step-fields contents">{children}</div>
       {node.kind === "app" ? (
         <FieldSet
           legend="If it fails"

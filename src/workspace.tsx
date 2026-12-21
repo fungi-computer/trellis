@@ -90,7 +90,8 @@ export function WorkflowWorkspace({
   /** The App whose window status bar reports the library. */
   statusApp?: Pick<AppRoot, "ui"> | null;
 }) {
-  const narrow = useNarrowEditor();
+  const [content, setContent] = useState<HTMLDivElement | null>(null);
+  const narrow = useNarrowEditor(content);
   const [library, setLibrary] = useState<Awaited<
     ReturnType<WorkflowClient["listWorkflows"]>
   > | null>(null);
@@ -598,7 +599,7 @@ export function WorkflowWorkspace({
           }}
         />
       ) : null}
-      <div className="wf-editor-host" hidden={!editing}>
+      <div className="wf-editor-host" hidden={!editing} ref={setContent}>
         {editing && workflowId !== null && (askOpen || building !== null) ? (
           <AskAgent
             client={client}

@@ -33,9 +33,9 @@ import {
   useEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type MouseEvent as ReactMouseEvent,
 } from "react";
+import { useContainerWidth } from "@fungi.computer/caps/lib/container-width";
 import { Badge } from "@fungi.computer/caps/components/badge";
 import { Button } from "@fungi.computer/caps/components/button";
 import { IconButton } from "@fungi.computer/caps/components/icon-button";
@@ -134,6 +134,7 @@ const maxZoom = 1.5;
 const readableZoom = 0.65;
 
 type CardData = {
+  direction?: "LR" | "TB";
   connectedInputs: readonly string[];
   connectedOutputs: readonly string[];
   results: readonly RunStep[];
@@ -178,7 +179,7 @@ function NodeCard({ data, selected, id }: NodeProps<Card>) {
     // React Flow measures initial nodes; refresh only dynamically changed handles.
     if (changed) updateInternals(id);
   }, [id, connecting, connections, updateInternals]);
-  const where = handleSides();
+  const where = handleSides(data.direction);
   const visible = (side: "inputs" | "outputs") =>
     Object.entries(data[side]).filter(([key, schema]) => {
       // Order pins stay out of the way until wired or a wire is being dragged.
@@ -205,6 +206,7 @@ function NodeCard({ data, selected, id }: NodeProps<Card>) {
       placement="embedded"
       size="sm"
       className="wf-node"
+      data-direction={data.direction}
       data-selected={selected || undefined}
       data-problem={data.problem ? true : undefined}
       data-mark={data.mark}
@@ -253,7 +255,7 @@ function NodeCard({ data, selected, id }: NodeProps<Card>) {
       <div className="wf-ports">
         {(["inputs", "outputs"] as const).map((side) => (
           <ul key={side} className="wf-port-col" aria-label={side}>
-            {visible(side).map(([key, schema]) => {
+            {visible(side).map(([key, schema], index, ports) => {
               const token = pinToken(data.node, side, key, schema);
               const { label, help } = portPresentation(key, schema);
               return (
@@ -270,6 +272,13 @@ function NodeCard({ data, selected, id }: NodeProps<Card>) {
                       sides[side === "inputs" ? where.input : where.output]
                     }
                     id={key}
+                    style={
+                      data.direction === "TB"
+                        ? {
+                            left: `${String(((index + 1) * 100) / (ports.length + 1))}%`,
+                          }
+                        : undefined
+                    }
                     className="wf-handle"
                     data-pin={token}
                     data-problem={
@@ -339,6 +348,8 @@ function CanvasControls() {
 const nodeTypes = { workflow: NodeCard, frame: FrameCard };
 
 export function WorkflowCanvas({
+  narrow: givenNarrow,
+  visibleFraction = 1,
   readOnly = false,
   graphId = "root",
   nodeStates,
@@ -366,6 +377,10 @@ export function WorkflowCanvas({
   crumb,
   onFramesChange,
 }: {
+  /** The embedding App owns its window breakpoint; standalone graphs measure their container. */
+  narrow?: boolean;
+  /** Canvas area left visible by an overlaid inspector. */
+  visibleFraction?: number;
   readOnly?: boolean;
   /** The graph on show: `root`, or a loop's body once a person can enter it. */
   graphId?: string;
@@ -424,17 +439,9 @@ export function WorkflowCanvas({
   const [measurements, setMeasurements] = useState<
     Partial<Record<string, Size>>
   >({});
-  const narrow = useSyncExternalStore(
-    (changed) => {
-      const media = window.matchMedia("(max-width: 720px)");
-      media.addEventListener("change", changed);
-      return () => {
-        media.removeEventListener("change", changed);
-      };
-    },
-    () => window.matchMedia("(max-width: 720px)").matches,
-  );
-  const wrapper = useRef<HTMLDivElement>(null);
+  const [wrapper, setWrapper] = useState<HTMLDivElement | null>(null);
+  const width = useContainerWidth(wrapper);
+  const narrow = givenNarrow ?? (width !== null && width <= 720);
   const pointer = useRef<{ x: number; y: number } | null>(null);
   const [newFrame, setNewFrame] = useState<string | null>(null);
   const initialized = useNodesInitialized();
@@ -442,12 +449,44 @@ export function WorkflowCanvas({
   const {
     fitView,
     getNodes,
+    getViewport,
     getNodesBounds,
     screenToFlowPosition,
     setViewport,
   } = useReactFlow();
   const paneWidth = useStore((store) => store.width);
   const paneHeight = useStore((store) => store.height);
+  useEffect(() => {
+    if (
+      !initialized ||
+      !narrow ||
+      paneHeight === 0 ||
+      selected?.graphId !== graphId
+    )
+      return;
+    const node = getNodes().find((node) => node.id === selected.nodeId);
+    if (!node) return;
+    const viewport = getViewport();
+    const top = node.position.y * viewport.zoom + viewport.y;
+    const bottom = top + (node.measured?.height ?? 136) * viewport.zoom;
+    if (top < addStepInset || bottom > paneHeight * visibleFraction)
+      void setViewport({
+        ...viewport,
+        y: addStepInset - node.position.y * viewport.zoom,
+      });
+  }, [
+    initialized,
+    narrow,
+    paneHeight,
+    selected?.graphId,
+    selected?.nodeId,
+    graphId,
+    visibleFraction,
+    measurements,
+    getNodes,
+    getViewport,
+    setViewport,
+  ]);
   const nodeCount = draft.definition.nodes.length;
   const runAt = currentNode(nodeStates);
   const [follower] = useState(stepFollower);
@@ -582,6 +621,7 @@ export function WorkflowCanvas({
         : selected?.graphId === graphId && node.id === selected.nodeId,
       deletable: node.id !== "$input",
       data: {
+        direction: narrow ? "TB" : "LR",
         connectedInputs: connectionEdges
           .filter((edge) => edge.to.node === node.id)
           .map((edge) => edge.to.port),
@@ -769,7 +809,7 @@ export function WorkflowCanvas({
     className: `wf-wire wf-wire-${tokenOf(edge.from, "outputs")}`,
   }));
   const centre = () => {
-    const box = wrapper.current?.getBoundingClientRect();
+    const box = wrapper?.getBoundingClientRect();
     return box
       ? { x: box.left + box.width / 2, y: box.top + box.height / 2 }
       : { x: 0, y: 0 };
@@ -786,7 +826,7 @@ export function WorkflowCanvas({
     event.target.classList.contains("react-flow__pane");
   return (
     <div
-      ref={wrapper}
+      ref={setWrapper}
       className="wf-canvas"
       role="group"
       aria-label="Workflow canvas"

@@ -51,6 +51,10 @@ is sample data (a sample workflow draft), not a live Oyster.
 
 ## Common tasks
 
+In a narrow App window, selecting a step opens its fields in a bottom sheet.
+Close the sheet to use the whole canvas; the window header and footer stay
+usable. Widening the window brings back the resizable inspector column.
+
 Choosing a template opens its first step with the first field selected.
 Transform outputs have named fields; **Advanced (JSON)** keeps the full mappings
 available. Trellis asks for Git access when **Use template** saves the draft,

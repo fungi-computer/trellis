@@ -1,5 +1,20 @@
 # @fungi.computer/trellis
 
+## 0.39.0
+
+### Minor Changes
+
+- Changes since 0.38.15:
+
+  - fix(caps): let hosts own inspector sheet layering
+  - fix(trellis): retain unfinished edits when the inspector closes
+  - feat(trellis): edit narrow-window steps over the canvas
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/caps@0.25.0
+
 ## 0.38.15
 
 ### Patch Changes
