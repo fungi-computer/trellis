@@ -549,7 +549,16 @@ export function Runs({
       active = false;
     };
   }, [client, workflowId, selectedRun, attempt]);
-  const chosen = items?.find((item) => item.runId === selectedRun);
+  // A run-only link learns its workflow from this same client's list. Keep
+  // that selected record mounted while the normalized scope reads its list.
+  const chosen =
+    listing?.client === client
+      ? listing.items.find(
+          (item) =>
+            item.runId === selectedRun &&
+            (workflowId === undefined || item.workflowId === workflowId),
+        )
+      : undefined;
   // Resolve a run-only deep link using this list's existing metadata, without
   // another lookup or a guessed workflow scope.
   useEffect(() => {

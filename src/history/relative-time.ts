@@ -3,10 +3,17 @@ const relativeTime = new Intl.RelativeTimeFormat("en", {
   numeric: "auto",
 });
 
-/** Version labels use elapsed time; persisted commit timestamps stay unchanged. */
+const calendarDate = new Intl.DateTimeFormat("en", {
+  month: "short",
+  day: "numeric",
+});
+
+/** Recent labels use elapsed time; older labels use a readable calendar date. */
 export function versionRelativeTime(createdAt: string, now = Date.now()) {
-  const seconds = (new Date(createdAt).getTime() - now) / 1000;
+  const date = new Date(createdAt);
+  const seconds = (date.getTime() - now) / 1000;
   const elapsed = Math.abs(seconds);
+  if (elapsed >= 7 * 86400) return calendarDate.format(date);
   if (elapsed >= 86400)
     return relativeTime.format(Math.trunc(seconds / 86400), "day");
   if (elapsed >= 3600)

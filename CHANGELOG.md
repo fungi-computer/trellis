@@ -1,5 +1,25 @@
 # @fungi.computer/trellis
 
+## 0.40.1
+
+### Patch Changes
+
+- Changes since 0.40.0:
+
+  - fix(trellis): show calendar dates for older runs
+  - fix(trellis): retain the selected run while resolving its scope
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.4.0
+  - @fungi.computer/agar@0.47.0
+  - @fungi.computer/caps@0.26.0
+  - @fungi.computer/shiitake-extensions@0.17.83
+  - @fungi.computer/braid@0.9.15
+  - @fungi.computer/workflows-wire@0.7.112
+
 ## 0.40.0
 
 ### Minor Changes
