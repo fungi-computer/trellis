@@ -52,6 +52,7 @@ export function useWorkflowRows(
   const [runs, setRuns] = useState<readonly WorkflowRunListItem[]>([]);
   const [now, setNow] = useState(Date.now);
   const [reload, setReload] = useState(0);
+  const [readingFacts, setReadingFacts] = useState(true);
   /** A read that failed names itself; the table keeps what it already knows. */
   const [failure, setFailure] = useState<string | null>(null);
   const latest = useMemo(() => [...latestRuns(runs).values()], [runs]);
@@ -110,6 +111,7 @@ export function useWorkflowRows(
   }, [client, refresh, reload, any]);
   useEffect(() => {
     let active = true;
+    setReadingFacts(true);
     const queue = pairs.parse(JSON.parse(published));
     const read = async () => {
       for (let item = queue.shift(); item !== undefined; item = queue.shift()) {
@@ -133,11 +135,13 @@ export function useWorkflowRows(
         );
       }
     };
-    void Promise.all(Array.from({ length: READS_AT_ONCE }, read));
+    void Promise.all(Array.from({ length: READS_AT_ONCE }, read)).then(() => {
+      if (active) setReadingFacts(false);
+    });
     return () => {
       active = false;
     };
-  }, [client, published]);
+  }, [client, published, refresh]);
   const rows: readonly HomeRow[] = useMemo(() => {
     const newest = latestRuns(runs);
     return entries.map((entry) => {
@@ -212,5 +216,10 @@ export function useWorkflowRows(
     },
     [client, entries],
   );
-  return { rows, failure, setOn };
+  const incompleteFacts = entries.some(
+    (entry) =>
+      entry.published !== null &&
+      !facts.has(`${entry.workflowId}@${entry.published.commit}`),
+  );
+  return { rows, failure, setOn, readingFacts, incompleteFacts };
 }

@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef } from "react";
 import { AppError } from "@fungi.computer/agar/errors";
 import { WorkflowView } from "../src/app.js";
 import { WorkflowWorkspace } from "../src/workspace.js";
 import { workflowClient } from "../src/workflow-client.js";
+import { createHomeFixture } from "../test/workflows-home.fixture.js";
 import { createScheduleFixture } from "../test/schedules.fixture.js";
 import { ChromeFrame } from "./chrome-frame.js";
 import "@xyflow/react/dist/style.css";
@@ -32,7 +33,7 @@ export const SchedulesEmpty = () => {
         <ChromeFrame>
           <WorkflowWorkspace
             client={client}
-            initialScope={{ kind: "schedules" }}
+            initialScope={{ kind: "all-workflows", filter: "agent-schedules" }}
           />
         </ChromeFrame>
       </div>
@@ -52,37 +53,30 @@ function EmptyTeam({
 }: {
   approved: boolean;
   unavailable?: boolean;
-  scope?: "all-workflows" | "templates";
+  scope?: "all-workflows" | "new";
 }) {
-  const [granted, setGranted] = useState(approved);
-  const client = useMemo(
-    () =>
-      workflowClient(
-        {
-          call: (method) => {
-            if (method === "listWorkflows")
-              return unavailable
-                ? Promise.reject(
-                    new AppError("App access unavailable", {
-                      code: "HOST_FAILURE",
-                      retryable: true,
-                      reason: "unavailable",
-                    }),
-                  )
-                : granted
-                  ? Promise.resolve({ items: [] })
-                  : Promise.reject(denied);
-            if (method === "listRuns") return Promise.resolve([]);
-            if (method === "viewerId")
-              return Promise.resolve({ error: "not_granted" });
-            return Promise.reject(denied);
-          },
-        },
-        // Trellis declares agent.list, so a real host always supplies it.
-        { list: () => Promise.resolve([]) },
-      ),
-    [granted, unavailable],
-  );
+  const granted = useRef(approved);
+  const client = useMemo(() => {
+    const source = createHomeFixture([]).client;
+    return {
+      ...source,
+      listWorkflows: () =>
+        unavailable
+          ? Promise.reject(
+              new AppError("App access unavailable", {
+                code: "HOST_FAILURE",
+                retryable: true,
+                reason: "unavailable",
+              }),
+            )
+          : granted.current
+            ? source.listWorkflows()
+            : Promise.reject(denied),
+      createDraft: (...args: Parameters<typeof source.createDraft>) =>
+        granted.current ? source.createDraft(...args) : Promise.reject(denied),
+    };
+  }, [unavailable]);
+
   return (
     <div style={{ height: "100vh" }}>
       <div className="trellis">
@@ -92,7 +86,7 @@ function EmptyTeam({
             initialScope={{ kind: scope }}
             permissions={{
               requestAppPermissions: () => {
-                setGranted(true);
+                granted.current = true;
                 return Promise.resolve("granted" as const);
               },
             }}
@@ -109,12 +103,10 @@ export const NeedsGitAccess = () => <EmptyTeam approved={false} />;
 export const FirstRun = () => <EmptyTeam approved />;
 /** Templates before the grant: Use is off, with the reason beside it. */
 export const TemplatesBlocked = () => (
-  <EmptyTeam approved={false} scope="templates" />
+  <EmptyTeam approved={false} scope="new" />
 );
 /** Templates after Approve: choosing one that cannot save toasts its cause. */
-export const TemplateCannotSave = () => (
-  <EmptyTeam approved scope="templates" />
-);
+export const TemplateCannotSave = () => <EmptyTeam approved scope="new" />;
 
 /** A failed list retains its provider cause instead of becoming an empty home. */
 export const UnavailableWorkflows = () => <EmptyTeam approved unavailable />;

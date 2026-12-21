@@ -1,5 +1,25 @@
 # @fungi.computer/trellis
 
+## 0.40.0
+
+### Minor Changes
+
+- Changes since 0.39.5:
+
+  - fix(trellis): retain the cause of bazaar navigation failures
+  - fix(trellis): make missing template apps actionable
+  - feat(trellis): make creation a page and schedules a filter
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/puffball@0.26.11
+  - @fungi.computer/agar@0.46.9
+  - @fungi.computer/braid@0.9.14
+  - @fungi.computer/workflows-wire@0.7.111
+  - @fungi.computer/agar-browser@0.3.52
+  - @fungi.computer/shiitake-extensions@0.17.82
+
 ## 0.39.5
 
 ### Patch Changes

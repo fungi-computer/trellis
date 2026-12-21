@@ -1,8 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  failureMessage,
-  typedFailureMessage,
-} from "@fungi.computer/agar/errors";
+import { typedFailureMessage } from "@fungi.computer/agar/errors";
 import type { AppAgent } from "@fungi.computer/agar/agents";
 import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
@@ -33,8 +30,6 @@ import {
   SchedulePageError,
   scheduleKey,
   scheduleTarget,
-  workflowPageRows,
-  type WorkflowSchedule,
 } from "./page.js";
 import {
   presentSchedule,
@@ -50,7 +45,7 @@ type Read<T> =
 type AgentGroup = { agent: AppAgent; page: Read<AgentScheduleRow> };
 type Entry = {
   key: string;
-  subject: ScheduleSubject;
+  subject: Extract<ScheduleSubject, { kind: "agent" }>;
   shown: ReturnType<typeof presentSchedule>;
 };
 type Group = {
@@ -69,8 +64,6 @@ const acknowledgements = {
   delete: "Deleted.",
 };
 class ReceiptMismatch extends Error {}
-/** A decoded Workflow control refusal, distinct from an untyped transport error. */
-class ScheduleRefusal extends Error {}
 
 /** Failed reads announce their cause once; bounded-page facts stay quiet. */
 function unavailableRead(
@@ -233,11 +226,7 @@ export function Schedules({
   onOpenWorkflows: () => void;
   onFailure: (message: string) => void;
 }) {
-  const [workflow, setWorkflow] = useState<Read<WorkflowSchedule>>({
-    kind: "loading",
-  });
   const [agents, setAgents] = useState<Read<AgentGroup>>({ kind: "loading" });
-  const [titles, setTitles] = useState<ReadonlyMap<string, string>>(new Map());
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState<ScheduleAction | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -266,36 +255,9 @@ export function Schedules({
   useEffect(() => {
     const version = ++generation.current;
     const current = () => generation.current === version;
-    setWorkflow({ kind: "loading" });
     setAgents({ kind: "loading" });
     setConfirmation(null);
     setPending(null);
-    // A schedule row carries only its workflow's id; the title comes from the library.
-    void client.listWorkflows().then(
-      (items) => {
-        if (current() && Array.isArray(items))
-          setTitles(
-            new Map(items.map((item) => [item.workflowId, item.title])),
-          );
-      },
-      () => undefined,
-    );
-    void client
-      .listTriggers({ limit: 100 })
-      .then((page) => {
-        const rows = workflowPageRows(page);
-        if (current()) setWorkflow({ kind: "ready", rows });
-      })
-      .catch((cause: unknown) => {
-        if (!current()) return;
-        setWorkflow(
-          unavailableRead(
-            cause,
-            "Workflow schedules could not be read",
-            onFailure,
-          ),
-        );
-      });
     void (async () => {
       const directory = await client.listScheduleAgents();
       if (!current()) return;
@@ -345,37 +307,15 @@ export function Schedules({
 
   const now = Date.now();
   const viewerZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  function entry(subject: ScheduleSubject): Entry {
+  function entry(subject: Extract<ScheduleSubject, { kind: "agent" }>): Entry {
     return {
-      key:
-        subject.kind === "workflow"
-          ? JSON.stringify(["workflow", subject.row.scheduleId])
-          : scheduleKey(scheduleTarget(subject.row)),
+      key: scheduleKey(scheduleTarget(subject.row)),
       subject,
       shown: presentSchedule(subject, now, viewerZone),
     };
   }
-  const groups: Group[] = [
-    {
-      key: "workflows",
-      name: "Workflows",
-      label: "Workflow schedules",
-      viewOnly: false,
-      page: workflow,
-      entries:
-        workflow.kind === "ready"
-          ? workflow.rows.map((row, index) =>
-              entry({
-                kind: "workflow",
-                row,
-                workflowTitle: titles.get(row.workflowId),
-                position: index + 1,
-              }),
-            )
-          : [],
-      empty: "No Workflow schedules yet.",
-    },
-    ...(agents.kind === "ready"
+  const groups: Group[] =
+    agents.kind === "ready"
       ? agents.rows.map(({ agent, page }) => {
           const canManage = agent.sessionOperations.includes("agent.manage");
           return {
@@ -398,12 +338,10 @@ export function Schedules({
             empty: "No schedules yet.",
           };
         })
-      : []),
-  ];
+      : [];
   const entries = groups.flatMap((group) => group.entries);
   // Nothing is scheduled anywhere and every read succeeded: teach the first step.
   const nothingScheduled =
-    workflow.kind === "ready" &&
     agents.kind === "ready" &&
     entries.length === 0 &&
     agents.rows.every(({ page }) => page.kind === "ready");
@@ -424,42 +362,29 @@ export function Schedules({
     opener?.focus();
   }
 
-  async function mutate(subject: ScheduleSubject, action: ScheduleAction) {
-    if (subject.kind === "agent") {
-      const target = scheduleTarget(subject.row);
-      const receipt = await (action === "pause"
-        ? client.pauseAgentSchedule(target)
-        : action === "resume"
-          ? client.resumeAgentSchedule(target)
-          : client.deleteAgentSchedule(target));
-      const expected =
-        action === "pause"
-          ? "paused"
-          : action === "resume"
-            ? "active"
-            : "cancelled";
-      if (
-        scheduleKey(receipt) !== scheduleKey(target) ||
-        (receipt.state !== expected &&
-          !(action === "delete" && receipt.state === "finished"))
-      )
-        throw new ReceiptMismatch();
-      return acknowledgements[action];
-    }
-    const result = await (action === "pause"
-      ? client.pause(subject.row.scheduleId)
+  async function mutate(
+    subject: Extract<ScheduleSubject, { kind: "agent" }>,
+    action: ScheduleAction,
+  ) {
+    const target = scheduleTarget(subject.row);
+    const receipt = await (action === "pause"
+      ? client.pauseAgentSchedule(target)
       : action === "resume"
-        ? client.resume(subject.row.scheduleId)
-        : client.disarm(subject.row.scheduleId));
-    if ("error" in result) {
-      if (result.error === "revoked")
-        throw new ScheduleRefusal("Access to this schedule was revoked");
-      throw new Error(result.error);
-    }
-    if (result.kind === "refused") throw new ScheduleRefusal(result.reason);
-    return result.kind === "not_found"
-      ? "This schedule is already gone."
-      : acknowledgements[action];
+        ? client.resumeAgentSchedule(target)
+        : client.deleteAgentSchedule(target));
+    const expected =
+      action === "pause"
+        ? "paused"
+        : action === "resume"
+          ? "active"
+          : "cancelled";
+    if (
+      scheduleKey(receipt) !== scheduleKey(target) ||
+      (receipt.state !== expected &&
+        !(action === "delete" && receipt.state === "finished"))
+    )
+      throw new ReceiptMismatch();
+    return acknowledgements[action];
   }
 
   async function change(target: Entry, action: ScheduleAction) {
@@ -467,7 +392,6 @@ export function Schedules({
     const version = ++generation.current;
     setPending(action);
     setNotice(null);
-    setWorkflow({ kind: "loading" });
     setAgents({ kind: "loading" });
     try {
       const result = await mutate(target.subject, action);
@@ -480,12 +404,10 @@ export function Schedules({
             ? "Couldn’t " +
                 action +
                 " this schedule: the reply identified a different schedule or state. Refresh and try again."
-            : cause instanceof ScheduleRefusal
-              ? failureMessage("Couldn't " + action + " this schedule", cause)
-              : typedFailureMessage(
-                  "Couldn't " + action + " this schedule",
-                  cause,
-                ),
+            : typedFailureMessage(
+                "Couldn't " + action + " this schedule",
+                cause,
+              ),
         );
     } finally {
       if (generation.current === version) {
@@ -497,12 +419,12 @@ export function Schedules({
   }
 
   return (
-    <main ref={main} className="wf-page wf-schedules">
+    <section ref={main} className="wf-page wf-schedules">
       <header className="wf-schedules-heading">
         <div>
-          <h1>Schedules</h1>
+          <h2>Agent schedules</h2>
           {nothingScheduled ? null : (
-            <p className="wf-muted">Everything that runs on a timer.</p>
+            <p className="wf-muted">Timers owned by your Agents.</p>
           )}
         </div>
         <IconButton
@@ -524,8 +446,8 @@ export function Schedules({
             <EmptyState
               className="h-full"
               variant="list"
-              title="Nothing scheduled"
-              description="Add a schedule from a workflow's trigger."
+              title="No Agent schedules yet"
+              description="Ask an Agent in Grove to schedule something."
               actionList={[
                 {
                   label: "Open workflows",
@@ -571,6 +493,12 @@ export function Schedules({
                           aria-label={row.shown.title}
                           onClick={() => {
                             setSelectedKey(row.key);
+                            if (selected?.key === row.key)
+                              main.current
+                                ?.querySelector<HTMLElement>(
+                                  '[aria-label="Schedule info"]',
+                                )
+                                ?.focus();
                           }}
                         >
                           <span className="wf-schedule-sigil">
@@ -663,6 +591,6 @@ export function Schedules({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </main>
+    </section>
   );
 }

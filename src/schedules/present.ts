@@ -2,24 +2,14 @@ import type { StatusTone } from "@fungi.computer/caps/components/status";
 import type { AgentScheduleRow } from "@fungi.computer/shiitake-extensions/schedules";
 import type { SigilName } from "@fungi.computer/sigils";
 import { cadenceWords } from "../triggers/schedule.js";
-import type { WorkflowSchedule } from "./page.js";
 
 export type ScheduleAction = "pause" | "resume" | "delete";
-export type ScheduleSubject =
-  | {
-      kind: "workflow";
-      row: WorkflowSchedule;
-      /** The workflow's own title; the row carries only its id. */
-      workflowTitle?: string | undefined;
-      /** Where this schedule falls in its list, for a name when there is no title. */
-      position?: number | undefined;
-    }
-  | {
-      kind: "agent";
-      row: AgentScheduleRow;
-      agentName: string;
-      canManage: boolean;
-    };
+export type ScheduleSubject = {
+  kind: "agent";
+  row: AgentScheduleRow;
+  agentName: string;
+  canManage: boolean;
+};
 
 type Fact = {
   sigil: SigilName;
@@ -35,24 +25,11 @@ export function presentSchedule(
   now: number,
   viewerZone: string,
 ) {
-  const record =
-    subject.kind === "workflow" ? subject.row : subject.row.schedule;
-  const loop =
-    subject.kind === "agent" && subject.row.kind === "loop"
-      ? subject.row.schedule
-      : null;
-  const kindLabel =
-    subject.kind === "workflow"
-      ? "Workflow schedule"
-      : loop
-        ? "Session Loop"
-        : "Reminder";
-  const kindSigil: SigilName =
-    subject.kind === "workflow" ? "trellis" : loop ? "loop" : "schedule";
-  const title =
-    subject.kind === "workflow"
-      ? (subject.workflowTitle ?? `Schedule ${String(subject.position ?? 1)}`)
-      : subject.row.schedule.prompt;
+  const record = subject.row.schedule;
+  const loop = subject.row.kind === "loop" ? subject.row.schedule : null;
+  const kindLabel = loop ? "Session Loop" : "Reminder";
+  const kindSigil: SigilName = loop ? "loop" : "schedule";
+  const title = subject.row.schedule.prompt;
   const repeats = record.cron
     ? cadenceWords(record.cron.expression)
     : loop
@@ -80,11 +57,9 @@ export function presentSchedule(
         nextRun = "When the Agent decides";
       } else if (record.nextDueAt <= now) {
         const attempts =
-          subject.kind === "agent"
-            ? subject.row.kind === "almanac"
-              ? subject.row.schedule.attempt
-              : subject.row.schedule.consecutiveFailures
-            : 0;
+          subject.row.kind === "almanac"
+            ? subject.row.schedule.attempt
+            : subject.row.schedule.consecutiveFailures;
         nextRun = record.lastError || attempts > 0 ? "Retrying" : "Due now";
       } else {
         nextRun = new Intl.DateTimeFormat(undefined, {
@@ -110,7 +85,7 @@ export function presentSchedule(
             finished: { label: "Finished", tone: "neutral" as const },
             cancelled: { label: "Stopped", tone: "neutral" as const },
           }[record.state];
-  const canManage = subject.kind === "workflow" || subject.canManage;
+  const canManage = subject.canManage;
   const keys: ScheduleAction[] = !canManage
     ? []
     : record.state === "active"
@@ -118,13 +93,10 @@ export function presentSchedule(
       : record.state === "paused"
         ? ["resume", "delete"]
         : [];
-  const facts: Fact[] =
-    subject.kind === "workflow"
-      ? [{ sigil: "trellis", label: "Workflow", value: title }]
-      : [
-          { sigil: "sendPrompts", label: "Prompt", value: title },
-          { sigil: "agent", label: "Agent", value: subject.agentName },
-        ];
+  const facts: Fact[] = [
+    { sigil: "sendPrompts", label: "Prompt", value: title },
+    { sigil: "agent", label: "Agent", value: subject.agentName },
+  ];
   facts.push(
     { sigil: "working", label: "Repeats", value: repeats },
     { sigil: "schedule", label: "Next run", value: nextRun, dateTime },
@@ -145,8 +117,7 @@ export function presentSchedule(
       value: record.lastError,
       alert: true,
     });
-  const summary =
-    subject.kind === "workflow" ? repeats : `${kindLabel} · ${repeats}`;
+  const summary = `${kindLabel} · ${repeats}`;
   return {
     title,
     kindLabel,

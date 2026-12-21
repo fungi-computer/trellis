@@ -93,6 +93,7 @@ export function AskAgent({
   offer,
   onClose,
   inline = false,
+  initialText = "",
   openGrove,
 }: {
   client: Pick<
@@ -113,6 +114,8 @@ export function AskAgent({
   onClose?: () => void;
   /** Sit inside a card of its own host (the first run) instead of as a panel. */
   inline?: boolean;
+  /** Description entered on the New workflow page. */
+  initialText?: string;
   /** Open Grove, where a person starts a chat with an Agent. */
   openGrove?: (() => Promise<void>) | undefined;
 }) {
@@ -121,7 +124,7 @@ export function AskAgent({
     readonly Readonly<{ agentId: string; name: string }>[]
   >([]);
   const [chosen, setChosen] = useState("");
-  const [text, setText] = useState("");
+  const [text, setText] = useState(initialText);
   const [sending, setSending] = useState(false);
   const inFlight = useRef(false);
   const offers = useRef(new Set<() => void>());

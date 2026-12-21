@@ -15,7 +15,10 @@ export const workflowFilters = [
   { id: "all", label: "All" },
   { id: "needs-you", label: "Needs you" },
   { id: "failed", label: "Failed" },
+  { id: "scheduled", label: "Scheduled" },
   { id: "off", label: "Off" },
+  { id: "drafts", label: "Drafts" },
+  { id: "agent-schedules", label: "Agent schedules" },
 ] as const;
 export type WorkflowFilter = (typeof workflowFilters)[number]["id"];
 
@@ -42,6 +45,7 @@ export type HomeRow = Readonly<{
   /** The App ids this workflow uses, for the row's marks. */
   apps: readonly string[];
   published: boolean;
+  scheduled: boolean;
   starts: string;
   switch: RowSwitch;
   last: LastRun | null;
@@ -194,6 +198,8 @@ export function homeRow(input: {
     title: input.title,
     apps: input.facts?.apps ?? [],
     published: input.published,
+    scheduled:
+      input.published && triggers.some((trigger) => trigger.on === "schedule"),
     starts: input.published ? startsWords(triggers) : "Not published yet",
     switch: state,
     last: lastRun(input.run, input.status, input.now),
@@ -219,25 +225,13 @@ export function visibleRow(
       return row.last?.action === "Answer";
     case "failed":
       return settledFailure(row);
+    case "scheduled":
+      return row.scheduled;
+    case "drafts":
+      return !row.published;
+    case "agent-schedules":
+      return false;
     case "off":
       return row.switch.kind === "off" || row.switch.kind === "draft";
   }
-}
-
-/** "6 workflows · 4 on · 1 needs you · 1 failed", leaving out the zeros. */
-export function homeSummary(rows: readonly HomeRow[]): string {
-  const count = (test: (row: HomeRow) => boolean) => rows.filter(test).length;
-  const on = count(
-    (row) => row.switch.kind === "on" || row.switch.kind === "partly",
-  );
-  const needs = count((row) => row.last?.action === "Answer");
-  const failed = count(settledFailure);
-  return [
-    `${String(rows.length)} ${rows.length === 1 ? "workflow" : "workflows"}`,
-    on > 0 ? `${String(on)} on` : null,
-    needs > 0 ? `${String(needs)} ${needs === 1 ? "needs" : "need"} you` : null,
-    failed > 0 ? `${String(failed)} failed` : null,
-  ]
-    .filter((part) => part !== null)
-    .join(" · ");
 }

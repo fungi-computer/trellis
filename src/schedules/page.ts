@@ -3,13 +3,6 @@ import type {
   AgentScheduleRow,
   AgentScheduleTarget,
 } from "@fungi.computer/shiitake-extensions/schedules";
-import type { WorkflowClient } from "../workflow-client.js";
-
-export type WorkflowSchedule = Exclude<
-  Awaited<ReturnType<WorkflowClient["listTriggers"]>>,
-  { error: string }
->["schedules"][number];
-
 /** A bounded page refusal, not a transport or permission failure. */
 export class SchedulePageError extends Error {
   constructor(readonly kind: "continued" | "identity") {
@@ -52,17 +45,4 @@ export function agentPageRows(agentId: string, page: AgentSchedulePage) {
     seen.add(key);
   }
   return page.items;
-}
-
-export function workflowPageRows(
-  page: Awaited<ReturnType<WorkflowClient["listTriggers"]>>,
-) {
-  if ("error" in page) throw new Error(page.error);
-  if (page.nextCursor !== null) throw new SchedulePageError("continued");
-  const seen = new Set<string>();
-  for (const row of page.schedules) {
-    if (seen.has(row.scheduleId)) throw new SchedulePageError("identity");
-    seen.add(row.scheduleId);
-  }
-  return page.schedules;
 }

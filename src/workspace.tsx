@@ -39,7 +39,8 @@ import { Runs } from "./runs/runs.js";
 import { RunWorkflow } from "./runs/run-workflow.js";
 import type { ReadMedia } from "./runs/output-preview.js";
 import type { OpenInApp } from "./runs/run-timeline.js";
-import { Templates } from "./templates/templates.js";
+import { NewWorkflow } from "./new-workflow.js";
+import type { WorkflowFilter } from "./workflows/workflow-rows.js";
 import { Schedules } from "./schedules/schedules.js";
 import { FirstRun, type StartKind } from "./first-run.js";
 import {
@@ -59,8 +60,9 @@ const actionToaster = "trellis-actions";
 const capabilityDenied = z.object({ code: z.literal("CAPABILITY_DENIED") });
 export type WorkflowScope =
   | {
-      kind: "templates" | "all-workflows" | "schedules" | "new";
+      kind: "new" | "blank";
     }
+  | { kind: "all-workflows"; filter?: WorkflowFilter }
   | { kind: "workflow"; workflowId: string }
   | { kind: "all-runs"; workflowId?: string };
 /** One place in Trellis: what Back and Forward move between. */
@@ -114,7 +116,10 @@ export function WorkflowWorkspace({
     },
     [history],
   );
-  const viewingSchedules = scope.kind === "schedules";
+  const filter =
+    scope.kind === "all-workflows" ? (scope.filter ?? "all") : "all";
+  const viewingSchedules =
+    scope.kind === "all-workflows" && filter === "agent-schedules";
   const workflowId = scope.kind === "workflow" ? scope.workflowId : null;
   // Keep the draft's autosave lifetime when navigating to another scope.
   const [editorWorkflowId, setEditorWorkflowId] = useState(workflowId);
@@ -319,7 +324,7 @@ export function WorkflowWorkspace({
   const libraryPanelShown =
     scope.kind === "all-workflows" || scope.kind === "all-runs";
   // The Templates page says it beside Use, where it matters.
-  const libraryCauseShown = libraryPanelShown || scope.kind === "templates";
+  const libraryCauseShown = libraryPanelShown || scope.kind === "new";
   useEffect(() => {
     if (!libraryError || viewingSchedules || libraryCauseShown) return;
     return offer(libraryError.message, {
@@ -344,8 +349,10 @@ export function WorkflowWorkspace({
   const {
     rows,
     failure: rowsFailure,
+    readingFacts,
+    incompleteFacts,
     setOn,
-  } = useWorkflowRows(client, workflows, attempt);
+  } = useWorkflowRows(client, viewingSchedules ? [] : workflows, attempt);
   useEffect(() => {
     if (rowsFailure !== null) fail(rowsFailure);
   }, [rowsFailure, fail]);
@@ -377,33 +384,45 @@ export function WorkflowWorkspace({
   const home = () => {
     go({ scope: { kind: "all-workflows" }, selectedRun: null });
   };
-  // A Team with no workflows opens on a blank canvas, not an empty table.
-  const firstRun =
-    (scope.kind === "all-workflows" || scope.kind === "new") &&
-    !needsGit &&
-    (scope.kind === "new" ||
-      (Array.isArray(library) && workflows.length === 0));
+  const firstRun = scope.kind === "blank";
+  const newWorkflow =
+    scope.kind === "new" ||
+    (scope.kind === "all-workflows" &&
+      filter === "all" &&
+      (needsGit || (Array.isArray(library) && workflows.length === 0)));
   const sections = [
     { id: "all-workflows", label: "Workflows" },
     { id: "all-runs", label: "Runs" },
-    { id: "templates", label: "Templates" },
-    { id: "schedules", label: "Schedules" },
   ] as const;
+  const sectionViews = (
+    <Tabs
+      className="wf-sections"
+      value={scope.kind}
+      onValueChange={(id) => {
+        const next = sections.find((item) => item.id === id);
+        if (next) go({ scope: { kind: next.id }, selectedRun: null });
+      }}
+    >
+      <TabsList aria-label="Trellis sections">
+        {sections.map(({ id, label }) => (
+          <TabsTrigger key={id} value={id}>
+            {label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
+  );
   const trellis: ChromeCrumb = { id: "home", label: "Trellis", select: home };
   // The path is plain text: each crumb is a place Back could have come from,
   // never a menu of other destinations (the section tabs own those).
   const scopeLabel =
     scope.kind === "workflow"
       ? (title ?? workflowId ?? "Workflow")
-      : scope.kind === "schedules"
-        ? "Schedules"
-        : scope.kind === "templates"
-          ? "Templates"
-          : scope.kind === "new"
-            ? "New workflow"
-            : scope.kind === "all-workflows"
-              ? "Workflows"
-              : "Runs";
+      : scope.kind === "new" || scope.kind === "blank"
+        ? "New workflow"
+        : scope.kind === "all-workflows"
+          ? "Workflows"
+          : "Runs";
   const runsWorkflowId =
     scope.kind === "all-runs" ? scope.workflowId : undefined;
   const runsWorkflow = workflows.find(
@@ -489,6 +508,16 @@ export function WorkflowWorkspace({
         label: "New workflow",
         run: create,
       },
+      {
+        id: "agent-schedules",
+        label: "Agent schedules",
+        run: () => {
+          go({
+            scope: { kind: "all-workflows", filter: "agent-schedules" },
+            selectedRun: null,
+          });
+        },
+      },
       ...share,
     ],
     history: {
@@ -512,26 +541,7 @@ export function WorkflowWorkspace({
           onDialog={setShareDialog}
         />
       ) : null}
-      {scope.kind !== "workflow" &&
-      scope.kind !== "new" &&
-      selectedRun === null ? (
-        <Tabs
-          className="wf-sections"
-          value={scope.kind}
-          onValueChange={(id) => {
-            const next = sections.find((item) => item.id === id);
-            if (next) go({ scope: { kind: next.id }, selectedRun: null });
-          }}
-        >
-          <TabsList aria-label="Trellis sections">
-            {sections.map(({ id, label }) => (
-              <TabsTrigger key={id} value={id}>
-                {label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      ) : null}
+      {scope.kind === "all-runs" && selectedRun === null ? sectionViews : null}
       {needsGit && scope.kind === "all-runs" ? (
         <main className="wf-page wf-pane-empty">
           <SetupNotice
@@ -549,7 +559,11 @@ export function WorkflowWorkspace({
           />
         </main>
       ) : null}
-      {libraryPanelShown && libraryError && !Array.isArray(library) ? (
+      {libraryPanelShown &&
+      !newWorkflow &&
+      !viewingSchedules &&
+      libraryError &&
+      !Array.isArray(library) ? (
         <main className="wf-page wf-pane-empty">
           <EmptyState
             variant="list"
@@ -566,6 +580,7 @@ export function WorkflowWorkspace({
         </main>
       ) : null}
       {scope.kind === "all-workflows" &&
+      !viewingSchedules &&
       !needsGit &&
       !libraryError &&
       !Array.isArray(library) ? (
@@ -576,12 +591,30 @@ export function WorkflowWorkspace({
         />
       ) : null}
       {scope.kind === "all-workflows" &&
-      !needsGit &&
-      Array.isArray(library) &&
-      workflows.length > 0 ? (
+      !newWorkflow &&
+      (viewingSchedules || (!needsGit && Array.isArray(library))) ? (
         <WorkflowsHome
           rows={rows}
           creating={false}
+          scheduleState={
+            readingFacts ? "loading" : incompleteFacts ? "incomplete" : "ready"
+          }
+          onRetry={refreshLibrary}
+          filter={filter}
+          views={sectionViews}
+          onFilterChange={(next) => {
+            history.replace({
+              ...history.get().current,
+              scope: { kind: "all-workflows", filter: next },
+            });
+          }}
+          agentSchedules={
+            <Schedules
+              client={client}
+              onFailure={fail}
+              onOpenWorkflows={home}
+            />
+          }
           actions={{
             open: (id) => {
               choose(id);
@@ -684,7 +717,7 @@ export function WorkflowWorkspace({
             }
           }}
           onTemplates={() => {
-            go({ scope: { kind: "templates" }, selectedRun: null });
+            go({ scope: { kind: "new" }, selectedRun: null });
           }}
           onFail={fail}
         />
@@ -725,7 +758,7 @@ export function WorkflowWorkspace({
           workflows={workflows}
           onCreate={create}
           onTemplates={() => {
-            go({ scope: { kind: "templates" }, selectedRun: null });
+            go({ scope: { kind: "new" }, selectedRun: null });
           }}
           onOpenEditor={(owner) => {
             choose(owner);
@@ -736,32 +769,32 @@ export function WorkflowWorkspace({
           }}
         />
       ) : null}
-      {scope.kind === "templates" ||
-      (scope.kind === "all-workflows" && needsGit) ? (
-        <>
-          <Templates
-            client={client}
-            onUse={(id) => {
-              setTemplateToEdit(id);
-              choose(id);
-            }}
-            onFail={fail}
-            requestAccess={permissions ? approveGit : undefined}
-            unavailable={
-              libraryError && !Array.isArray(library)
-                ? { message: libraryError.message, onRetry: refreshLibrary }
-                : undefined
-            }
-          />
-        </>
-      ) : null}
-      {viewingSchedules ? (
-        <Schedules
+      {newWorkflow ? (
+        <NewWorkflow
+          openIn={openIn}
           client={client}
-          onFailure={fail}
-          onOpenWorkflows={() => {
-            go({ scope: { kind: "all-workflows" } });
+          onBlank={() => {
+            go({ scope: { kind: "blank" }, selectedRun: null });
           }}
+          onUse={(id) => {
+            setTemplateToEdit(id);
+            choose(id);
+          }}
+          onBuilding={(target, id) => {
+            choose(id);
+            setBuilding({ workflowId: id, target });
+            setAskOpen(true);
+          }}
+          onFail={fail}
+          permissions={permissions}
+          requestAccess={permissions ? approveGit : undefined}
+          offer={offer}
+          openGrove={openGrove}
+          unavailable={
+            libraryError && !Array.isArray(library)
+              ? { message: libraryError.message, onRetry: refreshLibrary }
+              : undefined
+          }
         />
       ) : null}
     </RunNoticeContext.Provider>

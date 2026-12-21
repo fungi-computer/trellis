@@ -55,10 +55,12 @@ In a narrow App window, selecting a step opens its fields in a bottom sheet.
 Close the sheet to use the whole canvas; the window header and footer stay
 usable. Widening the window brings back the resizable inspector column.
 
-Choosing a template opens its first step with the first field selected.
-Transform outputs have named fields; **Advanced (JSON)** keeps the full mappings
-available. Trellis asks for Git access when **Use template** saves the draft,
-without a separate approval row before the gallery.
+**New workflow** opens the template gallery; an empty library starts here too.
+Choose a whole template card, describe a workflow to an Agent, or choose
+**Blank** for an empty canvas. Choosing a template opens its first step with the
+first field selected. Transform outputs have named fields; **Advanced (JSON)**
+keeps the full mappings available. Trellis asks for Git access when choosing a
+template saves the draft, without a separate approval row before the gallery.
 
 - Press **Tab** on the **Canvas** to search for a step and add it where the
   pointer is, or drag a wire off a pin and let go to see the steps that take it.
@@ -73,19 +75,21 @@ without a separate approval row before the gallery.
 - Follow a run in **Runs**: each step's state, outputs, duration and cost, with
   image and video previews. Approve or reject review steps there; only a person
   can answer a review.
-- Arm a published version in **Triggers** to start on a schedule, on an App
-  event such as a Bonsai push or merge, or from a webhook, and have it report
-  its ending to one of your chats.
-- Open **Schedules** from the scope picker without selecting a workflow or
-  granting Git access. It shows this installation's Workflow registrations and
-  the Almanac reminders and Session Loops of Agents visible to Trellis. Pause
-  and Delete call the original owners and retain accepted work and history.
-  Agent read and management approval are independent. Missing or refused owners,
-  incomplete pages and unavailable private Local coverage are labelled, not
-  counted as empty schedules. Publication-context arming stays in Triggers.
-- Start from **Templates**: Bonsai checks (run `npm test` on each Change and
-  report the result), Build on merge, Review a result, Storyboard (panels from
-  Prints with a review per beat) and Storyboard + Save to git.
+- Select the **Start** step to start a published version on a schedule, on an
+  App event such as a Bonsai push or merge, or from a webhook, and have it
+  report its ending to one of your chats.
+- Use the **Scheduled** filter on **Workflows** to see published workflows with
+  timer triggers, including paused ones. The row switch pauses or resumes the
+  workflow; edit its Start step to change the schedule. **Templates** and
+  **Schedules** are no longer separate tabs.
+- The interim **Agent schedules** filter retains Almanac reminders and Session
+  Loops independently of workflow Git access; it is also in the window menu when
+  the empty library is showing New workflow. Its controls call the original
+  owners and retain accepted work and history. Agent read and management
+  approval remain independent.
+- Choose a template on **New workflow**: Bonsai checks (run `npm test` on each
+  Change and report the result), Build on merge, Review a result, Storyboard
+  (panels from Prints with a review per beat) and Storyboard + Save to git.
 - **Export**, **Import** and **Fork** workflows as JSON.
 
 ### Build on merge

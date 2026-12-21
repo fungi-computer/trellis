@@ -10,7 +10,7 @@ export default { title: "Trellis workflows home" };
 
 const frame = (
   client: ReturnType<typeof createHomeFixture>["client"],
-  scope: "all-workflows" | "templates",
+  scope: "all-workflows" | "new",
   pinned = false,
 ) => (
   <div style={{ height: "100vh" }}>
@@ -31,8 +31,7 @@ export const FirstRunCanvas = () =>
   frame(createHomeFixture([]).client, "all-workflows");
 
 /** Templates, each drawn as a read-only mini canvas (17). */
-export const TemplateGrid = () =>
-  frame(createHomeFixture().client, "templates");
+export const TemplateGrid = () => frame(createHomeFixture().client, "new");
 
 /** A toast from the workspace opens below a maximised window header. */
 export const ToastClearance = () => (
