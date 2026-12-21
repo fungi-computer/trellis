@@ -48,8 +48,8 @@ importers:
         specifier: 0.26.10
         version: 0.26.10
       '@fungi.computer/shiitake-extensions':
-        specifier: 0.17.79
-        version: 0.17.79(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.108.9(@types/react@18.3.3)(react@18.3.1))(@types/json-schema@7.0.15)(debug@4.4.3)(google-auth-library@10.9.1)(hono@4.13.5)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(undici@8.14.1)(ws@8.23.4)
+        specifier: 0.17.80
+        version: 0.17.80(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.108.9(@types/react@18.3.3)(react@18.3.1))(@types/json-schema@7.0.15)(debug@4.4.3)(google-auth-library@10.9.1)(hono@4.13.5)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(undici@8.14.1)(ws@8.23.4)
       '@fungi.computer/sigils':
         specifier: 0.4.1
         version: 0.4.1(react@18.3.1)
@@ -908,8 +908,8 @@ packages:
   '@fungi.computer/session-wire@0.0.73':
     resolution: {integrity: sha512-MYQFCChnEEnDBh/0Mbwxwzqy4yNyrcvgckvWeAI+kUEBARFDP1geSWV92azabJkkXFTi+wTWd/EvEmwLmpXfMw==}
 
-  '@fungi.computer/shiitake-extensions@0.17.79':
-    resolution: {integrity: sha512-L8f9277qE23qtTiwzmk9EcP3jCDT4N/6NV2kMAexZ5UD4HeDv9xpm1i8CK4sPCHf5FxAEyjARVj3iVpzSy+ZgQ==}
+  '@fungi.computer/shiitake-extensions@0.17.80':
+    resolution: {integrity: sha512-ZO4as5MjTjAERdAKojSsQqESQI7+/9zhH57Eu5O9xGEajlJg3M9jHL+4v50EtB9aTF84kT94abSSCOvg37o8PQ==}
 
   '@fungi.computer/shiitake@0.27.4':
     resolution: {integrity: sha512-W2YgVjcVbGXV2bkXS8cYw6o0uQbqGqonwtzsHriqizptk64/bKEG3ldrHO/GJ1WGw4FfzoTeE2pWQcxVffUMRA==}
@@ -5594,7 +5594,7 @@ snapshots:
       - ws
       - zod
 
-  '@fungi.computer/shiitake-extensions@0.17.79(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.108.9(@types/react@18.3.3)(react@18.3.1))(@types/json-schema@7.0.15)(debug@4.4.3)(google-auth-library@10.9.1)(hono@4.13.5)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(undici@8.14.1)(ws@8.23.4)':
+  '@fungi.computer/shiitake-extensions@0.17.80(@opentui/keymap@0.5.10(react@18.3.1)(typescript@5.9.3)(web-tree-sitter@0.25.10))(@smithy/signature-v4@5.7.6)(@tanstack/react-query@5.108.9(@types/react@18.3.3)(react@18.3.1))(@types/json-schema@7.0.15)(debug@4.4.3)(google-auth-library@10.9.1)(hono@4.13.5)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(undici@8.14.1)(ws@8.23.4)':
     dependencies:
       '@fungi.computer/almanac': 0.2.4
       '@fungi.computer/cairn': 0.1.2

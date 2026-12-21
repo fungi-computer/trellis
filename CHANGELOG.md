@@ -1,11 +1,14 @@
 # @fungi.computer/trellis
 
-## 0.39.1
+## 0.39.2
 
 ### Patch Changes
 
+- Republish current source after an earlier publication advanced npm beyond the
+  source version.
 - Updated dependencies
-  - @fungi.computer/shiitake-extensions@0.17.79
+- Updated dependencies
+  - @fungi.computer/shiitake-extensions@0.17.80
 
 ## 0.39.0
 
