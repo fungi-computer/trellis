@@ -1,5 +1,17 @@
 # @fungi.computer/trellis
 
+## 0.41.1
+
+### Patch Changes
+
+- Changes since 0.41.0:
+
+  - fix(trellis): give narrow workflow lists more room
+
+- Updated dependencies
+  - @fungi.computer/caps@0.27.1
+  - @fungi.computer/agar-browser@0.4.1
+
 ## 0.41.0
 
 ### Minor Changes

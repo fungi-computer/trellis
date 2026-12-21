@@ -1,7 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { Button } from "@fungi.computer/caps/components/button";
-import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import {
   Dialog,
   DialogContent,
@@ -10,7 +9,8 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@fungi.computer/caps/components/dialog";
-import { Filter } from "lucide-react";
+import { Hand } from "lucide-react";
+import { useChrome } from "@fungi.computer/agar/react";
 import { SearchInput } from "@fungi.computer/caps/components/input";
 import { Status } from "@fungi.computer/caps/components/status";
 import { Switch } from "@fungi.computer/caps/components/switch";
@@ -63,6 +63,17 @@ export function WorkflowsHome({
 }) {
   const [search, setSearch] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
+  useChrome("workflow-filters", {
+    menu: [
+      {
+        id: "filter-workflows",
+        label: "Filter workflows",
+        run: () => {
+          setFilterOpen(true);
+        },
+      },
+    ],
+  });
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
   const shown = useMemo(
     () => rows.filter((row) => visibleRow(row, filter, search)),
@@ -113,22 +124,7 @@ export function WorkflowsHome({
       <AppToolbar
         className="wf-home-header"
         start={searchControl}
-        end={
-          <>
-            <span className="wf-inline-filter">{filterControl}</span>
-            <IconButton
-              className="wf-filter-open"
-              aria-label="Filter workflows"
-              aria-haspopup="dialog"
-              aria-expanded={filterOpen}
-              icon={<Filter />}
-              active={filter !== "all" || search !== ""}
-              onClick={() => {
-                setFilterOpen(true);
-              }}
-            />
-          </>
-        }
+        end={filterControl}
       />
       <Dialog
         open={filterOpen}
@@ -205,7 +201,14 @@ export function WorkflowsHome({
               <tr key={row.workflowId} data-workflow-id={row.workflowId}>
                 <td>
                   {row.switch.kind === "by-hand" ? (
-                    <span className="wf-muted">By hand</span>
+                    <span
+                      role="img"
+                      aria-label="Runs manually"
+                      title="Runs manually"
+                      className="wf-manual"
+                    >
+                      <Hand size={16} aria-hidden="true" />
+                    </span>
                   ) : (
                     <span
                       className="wf-switch"
@@ -262,11 +265,11 @@ export function WorkflowsHome({
                   <span
                     className="wf-home-schedule-summary"
                     title={
-                      row.next ? `${row.starts} · Next ${row.next}` : row.starts
+                      row.next ? `${row.starts} · ${row.next}` : row.starts
                     }
                   >
                     {row.starts}
-                    {row.next ? ` · Next ${row.next}` : ""}
+                    {row.next ? ` · ${row.next}` : ""}
                   </span>
                 </th>
                 <td className="wf-home-wide">{row.starts}</td>

@@ -551,20 +551,16 @@ body,
 .wf-home-header select {
   max-width: 10rem;
 }
-.wf-home-header .wf-filter-open {
-  display: none;
-}
 @container (max-width: 40rem) {
-  .wf-home-header .caps-search-input,
-  .wf-home-header .wf-inline-filter {
+  .wf-home-header {
     display: none;
   }
-  .wf-home-header .wf-filter-open {
-    display: inline-flex;
-  }
-  .wf-home-header select {
-    max-width: 7rem;
-  }
+}
+.wf-manual {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
 }
 
 .wf-home-schedule-summary {
