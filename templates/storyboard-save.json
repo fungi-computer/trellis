@@ -162,7 +162,7 @@
         "title": "Video model bounds",
         "app": "prints",
         "method": "listModels",
-        "methodDigest": "sha256:378fd1b0367bc6dcb3538a261f4b1baf1773dae97cab9fbd0c1e8b3c17fab987",
+        "methodDigest": "sha256:ff14101444f4a1094c137b81125fb9278efa055580a4d0666ecf490fd9e41d75",
         "values": {}
       },
       {
@@ -1417,7 +1417,7 @@
             "title": "Voice the beat",
             "app": "prints",
             "method": "speakDialogue",
-            "methodDigest": "sha256:10635edf6177e8979121fe26df9a94f95461b314865e78269382accbbd5e8695",
+            "methodDigest": "sha256:3fda137de0cc948ca0bff04fe19cc94f8a59e9bef08239334b1dcc6b1ecb2ab0",
             "values": {
               "lines": {
                 "from": {
@@ -1710,7 +1710,7 @@
             "title": "Animate the panel",
             "app": "prints",
             "method": "generateVideo",
-            "methodDigest": "sha256:8f2dcbd28130aa27590c88a730cc8ca1c4e090e297be6cb97204627b7d7d6e01",
+            "methodDigest": "sha256:53b78362ba7d63121f7b5c2c58e76ce929bd666dd51243216250d524d745c82d",
             "values": {
               "settings": {
                 "from": {
@@ -1726,7 +1726,7 @@
             "title": "Lay audio under clip",
             "app": "prints",
             "method": "combineAudio",
-            "methodDigest": "sha256:2051cd7daca184778ce31ed6734b38e958726489834a279d789aaf1fc57a39b5",
+            "methodDigest": "sha256:bb712e36437342ebdb885f8cc30ce8ab562f251cb2da633814de670a6657fdbc",
             "values": {
               "videoPrintId": {
                 "from": {
@@ -2142,7 +2142,7 @@
             "title": "Generate the panel",
             "app": "prints",
             "method": "generateImage",
-            "methodDigest": "sha256:ac46191a7adf47a3352c06204fa0b22e814cc17c134146ad917d386fe0065642",
+            "methodDigest": "sha256:253c05e1411abf45ea1b748f1c94fb9ee175fd59a75db6a48bc923cfed1ce26e",
             "values": {
               "settings": {
                 "object": {
