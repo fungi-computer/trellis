@@ -143,8 +143,6 @@ export function EmptyRuns({
                   key={row.workflowId}
                   density="compact"
                   variant="ghost"
-                  size="sm"
-                  className="h-8 min-h-0"
                   label={row.label}
                   onClick={() => {
                     start(row);

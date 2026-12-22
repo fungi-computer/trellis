@@ -31,6 +31,7 @@ import {
 import "./graph-presentation.css";
 import {
   useEffect,
+  useCallback,
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
@@ -38,7 +39,6 @@ import {
 import { useContainerWidth } from "@fungi.computer/caps/lib/container-width";
 import { Badge } from "@fungi.computer/caps/components/badge";
 import { Button } from "@fungi.computer/caps/components/button";
-import { IconButton } from "@fungi.computer/caps/components/icon-button";
 import { Maximize, ZoomIn, ZoomOut } from "lucide-react";
 import { WorkflowMark } from "./mark.js";
 import { Surface } from "@fungi.computer/caps/components/surface";
@@ -131,7 +131,7 @@ const crumbClearance = 28;
 const minZoom = 0.25;
 const maxZoom = 1.5;
 /** Below this zoom a whole graph is unreadable, so it opens at its first step instead. */
-const readableZoom = 0.65;
+const readableZoom = 1;
 
 type CardData = {
   direction?: "LR" | "TB";
@@ -306,41 +306,45 @@ function NodeCard({ data, selected, id }: NodeProps<Card>) {
   );
 }
 
-/** Zoom out, zoom in and fit: three Caps icon buttons at the bottom left. */
-function CanvasControls() {
-  const { zoomIn, zoomOut, fitView } = useReactFlow();
+/** Standard square Caps controls; fitting shares the canvas's readable viewport policy. */
+function CanvasControls({ onFit }: { onFit: () => void }) {
+  const { zoomIn, zoomOut } = useReactFlow();
   const zoom = useStore((store) => store.transform[2]);
   return (
     <Panel position="bottom-left" className="wf-canvas-controls">
-      <IconButton
+      <Button
         aria-label="Zoom out"
+        className="btn-square caps-icon-button"
         size="sm"
         variant="outline"
-        icon={<ZoomOut />}
         disabled={zoom <= minZoom}
         onClick={() => {
           void zoomOut();
         }}
-      />
-      <IconButton
+      >
+        <ZoomOut className="size-4" aria-hidden="true" />
+      </Button>
+      <Button
         aria-label="Zoom in"
+        className="btn-square caps-icon-button"
         size="sm"
         variant="outline"
-        icon={<ZoomIn />}
         disabled={zoom >= maxZoom}
         onClick={() => {
           void zoomIn();
         }}
-      />
-      <IconButton
+      >
+        <ZoomIn className="size-4" aria-hidden="true" />
+      </Button>
+      <Button
         aria-label="Fit to screen"
+        className="btn-square caps-icon-button"
         size="sm"
         variant="outline"
-        icon={<Maximize />}
-        onClick={() => {
-          void fitView({ padding: fitPadding, minZoom, maxZoom });
-        }}
-      />
+        onClick={onFit}
+      >
+        <Maximize className="size-4" aria-hidden="true" />
+      </Button>
     </Panel>
   );
 }
@@ -490,13 +494,13 @@ export function WorkflowCanvas({
   const nodeCount = draft.definition.nodes.length;
   const runAt = currentNode(nodeStates);
   const [follower] = useState(stepFollower);
-  useEffect(() => {
-    if (!initialized || narrow) return;
-    const frame = requestAnimationFrame(() => {
-      // Frames count too, so the whole picture sits in the middle of the pane.
+  // Every automatic or requested fit keeps the 12px node body at readable size.
+  // When the graph is larger than the pane, pan to the live/failed step or Start.
+  const fitReadable = useCallback(
+    (explicit = false) => {
       const all = getNodes();
       const shown = all.filter((node) => node.type === "workflow");
-      if (!shown.length) return;
+      if (!shown.length || paneWidth === 0 || paneHeight === 0) return;
       const fit = getViewportForBounds(
         getNodesBounds(all),
         paneWidth,
@@ -505,49 +509,66 @@ export function WorkflowCanvas({
         maxZoom,
         0.04,
       );
-      if (fit.zoom >= readableZoom)
-        void fitView({ padding: fitPadding, minZoom, maxZoom, nodes: all });
-      else {
-        // Too wide to read at once. A run opens on the step it is at, with its
-        // neighbours around it; a draft starts at its first step.
-        const current = shown.find((node) => node.id === runAt);
-        if (current !== undefined) {
-          const view = follower.centre(
-            { width: paneWidth, height: paneHeight },
-            {
-              ...current.position,
-              width: current.measured?.width ?? 240,
-              height: current.measured?.height ?? 136,
-            },
-            readableZoom,
-          );
-          if (view !== undefined) void setViewport(view);
-          return;
-        }
-        const first = shown.find((node) => node.id === "$input") ?? shown[0];
-        void setViewport({
-          x: 16 - first.position.x,
-          y: 16 - first.position.y,
-          zoom: 1,
+      if (fit.zoom >= readableZoom) {
+        void fitView({
+          padding: fitPadding,
+          minZoom: readableZoom,
+          maxZoom,
+          nodes: all,
         });
+        return;
       }
+      const current = shown.find((node) => node.id === runAt);
+      if (current !== undefined) {
+        const box = {
+          ...current.position,
+          width: current.measured?.width ?? 240,
+          height: current.measured?.height ?? 136,
+        };
+        const view = explicit
+          ? getViewportForBounds(
+              box,
+              paneWidth,
+              paneHeight,
+              readableZoom,
+              readableZoom,
+              fitPadding,
+            )
+          : follower.centre(
+              { width: paneWidth, height: paneHeight },
+              box,
+              readableZoom,
+            );
+        if (view !== undefined) void setViewport(view);
+        return;
+      }
+      const first = shown.find((node) => node.id === "$input") ?? shown[0];
+      void setViewport({
+        x: 16 - first.position.x,
+        y: addStepInset - first.position.y,
+        zoom: readableZoom,
+      });
+    },
+    [
+      getNodes,
+      getNodesBounds,
+      paneWidth,
+      paneHeight,
+      fitView,
+      runAt,
+      follower,
+      setViewport,
+    ],
+  );
+  useEffect(() => {
+    if (!initialized || narrow) return;
+    const frame = requestAnimationFrame(() => {
+      fitReadable();
     });
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [
-    initialized,
-    nodeCount,
-    fitView,
-    getNodes,
-    getNodesBounds,
-    setViewport,
-    paneWidth,
-    paneHeight,
-    narrow,
-    runAt,
-    follower,
-  ]);
+  }, [initialized, nodeCount, narrow, fitReadable]);
   const connectionEdges = displayEdges(draft.definition, issues);
   const placed = placeNodes(draft.definition, draft.layout, measurements);
   const portsById = new Map(
@@ -1019,17 +1040,21 @@ export function WorkflowCanvas({
         onMoveStart={(event) => {
           if (event !== null) follower.moved();
         }}
-        fitView={!narrow}
+        panOnScroll
+        zoomOnScroll={false}
         defaultViewport={
           narrow ? { x: 16, y: addStepInset, zoom: 1 } : undefined
         }
-        fitViewOptions={{ padding: fitPadding, minZoom, maxZoom }}
         minZoom={minZoom}
         maxZoom={maxZoom}
         proOptions={{ hideAttribution: true }}
       >
         <Background gap={24} size={1} />
-        <CanvasControls />
+        <CanvasControls
+          onFit={() => {
+            fitReadable(true);
+          }}
+        />
         {graphId !== "root" && onExit ? (
           <Panel position="top-left" className="wf-crumb">
             <Button size="xs" variant="ghost" onClick={onExit}>
@@ -1038,7 +1063,8 @@ export function WorkflowCanvas({
             {crumb ? <span className="wf-crumb-title">{crumb}</span> : null}
           </Panel>
         ) : null}
-        {narrow ? null : (
+        {!narrow &&
+        nodes.filter((node) => node.type === "workflow").length >= 6 ? (
           <MiniMap
             pannable
             zoomable
@@ -1056,7 +1082,7 @@ export function WorkflowCanvas({
                 : "wf-minimap-node";
             }}
           />
-        )}
+        ) : null}
       </ReactFlow>
     </div>
   );

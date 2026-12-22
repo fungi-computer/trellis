@@ -1,5 +1,27 @@
 # @fungi.computer/trellis
 
+## 0.41.5
+
+### Patch Changes
+
+- Changes since 0.41.4:
+
+  - fix(apps): tighten bonsai trellis inkcap and shed
+  - fix(agar): say an unknown failure in plain words
+  - fix(caps): make the compact row one 32px line
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.4.4
+  - @fungi.computer/agar@0.49.1
+  - @fungi.computer/caps@0.27.4
+  - @fungi.computer/puffball@0.26.12
+  - @fungi.computer/braid@0.9.19
+  - @fungi.computer/workflows-wire@0.7.116
+  - @fungi.computer/shiitake-extensions@0.17.87
+
 ## 0.41.4
 
 ### Patch Changes

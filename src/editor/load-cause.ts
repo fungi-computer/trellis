@@ -1,3 +1,4 @@
+import { typedFailureCause } from "@fungi.computer/agar/errors";
 import * as z from "zod";
 import {
   failureMessage,
@@ -81,7 +82,7 @@ export function loadCauseWords(cause: LoadCause): string {
         ? "that published version no longer exists."
         : "this workflow no longer exists.";
     case "host-refusal":
-      return "the host returned an error it did not describe.";
+      return `${typedFailureCause(cause)}.`;
     case "unexpected":
       return "Trellis hit an unexpected problem.";
   }

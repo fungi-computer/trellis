@@ -7,6 +7,7 @@ import {
   type Node,
 } from "@fungi.computer/braid";
 import { Button } from "@fungi.computer/caps/components/button";
+import { ActionRow } from "@fungi.computer/caps/components/action-row";
 import {
   Card,
   CardHeader,
@@ -66,9 +67,7 @@ export function InputFields({
   const required: readonly string[] = S.is(S.Array(S.String))(value.required)
     ? S.decodeUnknownSync(S.Array(S.String))(value.required)
     : [];
-  const [expanded, setExpanded] = useState<string | null>(
-    Object.keys(properties).at(0) ?? null,
-  );
+  const [expanded, setExpanded] = useState<string | null>(null);
   const [json, setJson] = useState(false);
   const update = (
     entries: [string, JsonSchemaProjection][],
@@ -240,6 +239,22 @@ function InputField({
         : "",
     );
   }, [name, value]);
+  if (!expanded)
+    return (
+      <ActionRow
+        density="compact"
+        aria-label={`Edit input ${name}`}
+        aria-expanded={false}
+        label={label}
+        trailing={
+          <span className="whitespace-nowrap text-xs text-(--stipe-fg-muted)">
+            {typeLabels.get(type) ?? "Custom schema"} ·{" "}
+            {required ? "Required" : "Optional"}
+          </span>
+        }
+        onClick={onToggle}
+      />
+    );
   return (
     <Card variant="outline" className="@container">
       <CardHeader className="flex flex-row flex-wrap items-start justify-between">
@@ -255,10 +270,10 @@ function InputField({
             variant="outline"
             size="xs"
             aria-label={`Edit input ${name}`}
-            aria-expanded={expanded}
+            aria-expanded={true}
             onClick={onToggle}
           >
-            {expanded ? "Close" : "Edit"}
+            Close
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -270,7 +285,6 @@ function InputField({
             <DropdownMenuContent>
               <DropdownMenuItem
                 onSelect={() => {
-                  if (!expanded) onToggle();
                   setJson(!json);
                 }}
               >
@@ -288,57 +302,156 @@ function InputField({
           </Button>
         </div>
       </CardHeader>
-      {expanded ? (
-        <CardContent>
-          {json ? (
-            <JsonField
-              label={`${label} schema`}
-              value={value}
-              schema={projectionSchema}
-              onChange={(next) => {
-                setOptions(
-                  S.is(S.Array(S.Json))(next.enum)
-                    ? next.enum.map(String).join("\n")
-                    : "",
-                );
-                onChange(next);
-              }}
-            />
-          ) : (
-            <>
-              <Field label="Name" error={nameError ?? undefined}>
-                <Input
-                  aria-label={`Input ${String(index + 1)} name`}
-                  value={draftName}
+      <CardContent>
+        {json ? (
+          <JsonField
+            label={`${label} schema`}
+            value={value}
+            schema={projectionSchema}
+            onChange={(next) => {
+              setOptions(
+                S.is(S.Array(S.Json))(next.enum)
+                  ? next.enum.map(String).join("\n")
+                  : "",
+              );
+              onChange(next);
+            }}
+          />
+        ) : (
+          <>
+            <Field label="Name" error={nameError ?? undefined}>
+              <Input
+                aria-label={`Input ${String(index + 1)} name`}
+                value={draftName}
+                onChange={(event) => {
+                  setDraftName(event.currentTarget.value);
+                }}
+                onBlur={() => {
+                  setNameError(onRename(draftName));
+                }}
+              />
+            </Field>
+            <Field label="Type">
+              <Select
+                aria-label={`${label} type`}
+                value={type}
+                onChange={(event) => {
+                  const next = event.currentTarget.value;
+                  setOptions("");
+                  let schema: JsonSchemaProjection = { type: next };
+                  if (description) schema = { ...schema, description };
+                  if (next === "object") {
+                    onChange({
+                      ...schema,
+                      properties: {},
+                      required: [],
+                      additionalProperties: false,
+                    });
+                  } else if (next === "array") {
+                    onChange({ ...schema, items: { type: "string" } });
+                  } else {
+                    onChange(schema);
+                  }
+                }}
+              >
+                <option value="" disabled>
+                  Custom schema
+                </option>
+                {types.map((item) => (
+                  <option key={item} value={item}>
+                    {typeLabels.get(item)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Required" orientation="inline">
+              <Checkbox
+                aria-label={`${label} required`}
+                checked={required}
+                onChange={(event) => {
+                  onRequired(event.currentTarget.checked);
+                }}
+              />
+            </Field>
+            {type === "string" || type === "number" || type === "integer" ? (
+              <Field
+                label="Choices"
+                error={enumError ?? undefined}
+                description="One per line. Leave empty to allow anything."
+              >
+                <Textarea
+                  aria-label={`${label} choices`}
+                  rows={3}
+                  value={options}
                   onChange={(event) => {
-                    setDraftName(event.currentTarget.value);
-                  }}
-                  onBlur={() => {
-                    setNameError(onRename(draftName));
+                    const text = event.currentTarget.value;
+                    setOptions(text);
+                    const lines = text
+                      .split(/\r?\n/)
+                      .map((line) => line.trim())
+                      .filter(Boolean);
+                    const values =
+                      type === "string" ? lines : lines.map(Number);
+                    if (
+                      values.some(
+                        (item) =>
+                          type !== "string" &&
+                          (!S.is(S.Number)(item) ||
+                            !Number.isFinite(item) ||
+                            (type === "integer" && !Number.isInteger(item))),
+                      ) ||
+                      new Set<string | number>(values).size !== values.length
+                    ) {
+                      setEnumError(
+                        "Enter distinct options of the selected type.",
+                      );
+                      return;
+                    }
+                    setEnumError(null);
+                    const { enum: previous, ...rest } = value;
+                    void previous;
+                    onChange(values.length ? { ...rest, enum: values } : rest);
                   }}
                 />
               </Field>
-              <Field label="Type">
+            ) : null}
+            <Field
+              label="Description"
+              description="Help text shown with the input."
+            >
+              <Input
+                aria-label={`${label} description`}
+                value={description}
+                onChange={(event) => {
+                  onChange({
+                    ...value,
+                    description: event.currentTarget.value,
+                  });
+                }}
+              />
+            </Field>
+            {type === "object" ? (
+              <InputFields
+                legend={`${label} fields`}
+                value={value}
+                onChange={onChange}
+              />
+            ) : null}
+            {type === "array" ? (
+              <Field label="Item type">
                 <Select
-                  aria-label={`${label} type`}
-                  value={type}
+                  aria-label={`${label} item type`}
+                  value={
+                    S.is(S.JsonObject)(value.items) &&
+                    S.is(S.String)(value.items.type)
+                      ? value.items.type
+                      : ""
+                  }
                   onChange={(event) => {
-                    const next = event.currentTarget.value;
-                    setOptions("");
-                    let schema: JsonSchemaProjection = { type: next };
-                    if (description) schema = { ...schema, description };
-                    if (next === "object") {
-                      onChange({
-                        ...schema,
-                        properties: {},
-                        required: [],
-                        additionalProperties: false,
-                      });
-                    } else if (next === "array") {
-                      onChange({ ...schema, items: { type: "string" } });
-                    } else {
-                      onChange(schema);
-                    }
+                    onChange({
+                      ...value,
+                      items: { type: event.currentTarget.value },
+                    });
                   }}
                 >
                   <option value="" disabled>
@@ -351,113 +464,10 @@ function InputField({
                   ))}
                 </Select>
               </Field>
-              <Field label="Required" orientation="inline">
-                <Checkbox
-                  aria-label={`${label} required`}
-                  checked={required}
-                  onChange={(event) => {
-                    onRequired(event.currentTarget.checked);
-                  }}
-                />
-              </Field>
-              {type === "string" || type === "number" || type === "integer" ? (
-                <Field
-                  label="Choices"
-                  error={enumError ?? undefined}
-                  description="One per line. Leave empty to allow anything."
-                >
-                  <Textarea
-                    aria-label={`${label} choices`}
-                    rows={3}
-                    value={options}
-                    onChange={(event) => {
-                      const text = event.currentTarget.value;
-                      setOptions(text);
-                      const lines = text
-                        .split(/\r?\n/)
-                        .map((line) => line.trim())
-                        .filter(Boolean);
-                      const values =
-                        type === "string" ? lines : lines.map(Number);
-                      if (
-                        values.some(
-                          (item) =>
-                            type !== "string" &&
-                            (!S.is(S.Number)(item) ||
-                              !Number.isFinite(item) ||
-                              (type === "integer" && !Number.isInteger(item))),
-                        ) ||
-                        new Set<string | number>(values).size !== values.length
-                      ) {
-                        setEnumError(
-                          "Enter distinct options of the selected type.",
-                        );
-                        return;
-                      }
-                      setEnumError(null);
-                      const { enum: previous, ...rest } = value;
-                      void previous;
-                      onChange(
-                        values.length ? { ...rest, enum: values } : rest,
-                      );
-                    }}
-                  />
-                </Field>
-              ) : null}
-              <Field
-                label="Description"
-                description="Help text shown with the input."
-              >
-                <Input
-                  aria-label={`${label} description`}
-                  value={description}
-                  onChange={(event) => {
-                    onChange({
-                      ...value,
-                      description: event.currentTarget.value,
-                    });
-                  }}
-                />
-              </Field>
-              {type === "object" ? (
-                <InputFields
-                  legend={`${label} fields`}
-                  value={value}
-                  onChange={onChange}
-                />
-              ) : null}
-              {type === "array" ? (
-                <Field label="Item type">
-                  <Select
-                    aria-label={`${label} item type`}
-                    value={
-                      S.is(S.JsonObject)(value.items) &&
-                      S.is(S.String)(value.items.type)
-                        ? value.items.type
-                        : ""
-                    }
-                    onChange={(event) => {
-                      onChange({
-                        ...value,
-                        items: { type: event.currentTarget.value },
-                      });
-                    }}
-                  >
-                    <option value="" disabled>
-                      Custom schema
-                    </option>
-                    {types.map((item) => (
-                      <option key={item} value={item}>
-                        {typeLabels.get(item)}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              ) : null}
-            </>
-          )}
-        </CardContent>
-      ) : null}
+            ) : null}
+          </>
+        )}
+      </CardContent>
     </Card>
   );
 }
