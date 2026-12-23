@@ -1,5 +1,27 @@
 # @fungi.computer/trellis
 
+## 0.41.8
+
+### Patch Changes
+
+- Changes since 0.41.7:
+
+  - fix(agar): show a conversation whose state this App does not know
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.49.4
+  - @fungi.computer/caps@0.27.7
+  - @fungi.computer/maosaico@0.3.4
+  - @fungi.computer/puffball@0.26.14
+  - @fungi.computer/shiitake-extensions@0.17.90
+  - @fungi.computer/agar-browser@0.4.7
+  - @fungi.computer/braid@0.9.22
+  - @fungi.computer/workflows-wire@0.7.119
+
 ## 0.41.7
 
 ### Patch Changes

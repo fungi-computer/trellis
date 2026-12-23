@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 import * as z from "zod";
-import { memberInboxItemSchema } from "@fungi.computer/agar/inbox";
+import { laterMemberInboxItemSchema } from "@fungi.computer/agar/inbox";
 import type { WorkflowMethodContext } from "./methods.js";
 
 const inboxPage = z.object({ items: z.array(z.json()).max(200) });
@@ -19,7 +19,7 @@ export async function readChats(
   if (!context.env.INBOX) return null;
   const page = inboxPage.parse(await context.env.INBOX.page({ after: null }));
   return page.items.flatMap((raw) => {
-    const item = Schema.decodeUnknownSync(memberInboxItemSchema)(raw);
+    const item = Schema.decodeUnknownSync(laterMemberInboxItemSchema)(raw);
     return "kind" in item || !("title" in item)
       ? []
       : [
