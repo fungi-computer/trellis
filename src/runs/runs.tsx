@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   RunNoticeContext,
   outputErrorText,
-  useRecordedRunFailure,
   type RunNotify,
 } from "./run-notice.js";
 import { ReactFlowProvider } from "@xyflow/react";
@@ -82,7 +81,6 @@ function RunDetail({
 }) {
   const { run: loaded, error, refresh } = useRun(client, item.runId);
   const run = loaded ?? undefined;
-  useRecordedRunFailure(run);
   useEffect(() => {
     if (error)
       return notify(
@@ -395,7 +393,7 @@ function RunDetail({
           {failed ? (
             <section className="wf-run-what" aria-label="What happened">
               <h3>What happened</h3>
-              <p>{failed.detail ?? `${failed.title} failed.`}</p>
+              <p role="status">{failed.detail ?? `${failed.title} failed.`}</p>
             </section>
           ) : null}
           <div className="wf-run-timeline">

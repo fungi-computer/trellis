@@ -1,5 +1,34 @@
 # @fungi.computer/trellis
 
+## 0.41.11
+
+### Patch Changes
+
+- Changes since 0.41.10:
+
+  - fix(trellis): keep the bundled checks template working with Shed's longer
+    commands
+  - perf(gate): run the quick checks together before the slow suites
+  - fix(hub): show truthful Team membership screens
+  - fix(ui): keep run details clear and align email codes
+  - fix(apps): tighten empty views and controls
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.5.0
+  - @fungi.computer/agar@0.50.0
+  - @fungi.computer/braid@0.9.25
+  - @fungi.computer/caps@0.27.9
+  - @fungi.computer/puffball@0.27.0
+  - @fungi.computer/shiitake-extensions@0.18.0
+  - @fungi.computer/watchdog@0.4.5
+  - @fungi.computer/workflows-wire@0.7.122
+
 ## 0.41.10
 
 ### Patch Changes

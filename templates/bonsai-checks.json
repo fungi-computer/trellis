@@ -190,7 +190,7 @@
         "title": "Run the tests",
         "app": "shed",
         "method": "runCommand",
-        "methodDigest": "sha256:45f7cec235f99fc844918c1510e73851492c3513323d59cfa5a9d396f6117d68",
+        "methodDigest": "sha256:2ac484a4c8ba14686142d55cae74a82df165cd785dd589161697b14d688285c3",
         "values": {
           "command": {
             "from": {
@@ -199,7 +199,7 @@
             }
           },
           "timeoutMs": {
-            "literal": 45000
+            "literal": 90000
           }
         },
         "gitAccess": {
@@ -212,7 +212,7 @@
         "id": "result",
         "kind": "code",
         "title": "Read the result",
-        "source": "const result = await env.INPUT.read({});\nconst passed = !(\"error\" in result) && result.exitCode === 0;\nconst summary = \"error\" in result ? result.error : [result.stdout, result.stderr, result.stdoutTruncated || result.stderrTruncated ? \"[output truncated]\" : \"\"].filter(Boolean).join(\"\\n\");\nreturn { status: passed ? \"passed\" : \"failed\", summary: summary.slice(-4000) };\n",
+        "source": "const result = await env.INPUT.read({});\nconst passed = !(\"error\" in result) && result.exitCode === 0;\nconst stopped = \"message\" in result ? result.message : \"\";\nconst summary = \"error\" in result ? stopped || result.error : [result.stdout, result.stderr, stopped, result.stdoutTruncated || result.stderrTruncated ? \"[output truncated]\" : \"\"].filter(Boolean).join(\"\\n\");\nreturn { status: passed ? \"passed\" : \"failed\", summary: summary.slice(-4000) };\n",
         "input": {
           "anyOf": [
             {
@@ -236,6 +236,9 @@
                 },
                 "stderrTruncated": {
                   "type": "boolean"
+                },
+                "message": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -294,6 +297,9 @@
                 "error": {
                   "type": "string",
                   "const": "timeout"
+                },
+                "message": {
+                  "type": "string"
                 }
               },
               "required": ["error"],

@@ -31,6 +31,27 @@ const templates = [
 }));
 type BundledTemplate = (typeof templates)[number];
 
+// Display summaries only; creating a draft retains the complete workflow definition.
+const templateSummaries = new Map([
+  ["review", "Prepare a message, then choose whether to keep it."],
+  [
+    "storyboard",
+    "Review up to 12 character beats. Keep uses Team credit for speech in saved AI voices. Keep and animate puts the exact speech under a silent clip, without lip sync. Prints keeps panels, speech, clips and a Markdown contact sheet.",
+  ],
+  [
+    "storyboard-save",
+    "Review up to 12 character beats. Keep uses Team credit for speech in saved AI voices. Keep and animate adds silent clips, without lip sync. Prints keeps panels, exact speech, clips and a Markdown contact sheet; save the sheet to git after review.",
+  ],
+  [
+    "bonsai-checks",
+    "Run npm test on a read-only copy of the proposed change on your Computer, then report pass or fail on the change. Set the test command for your repository.",
+  ],
+  [
+    "bonsai-build-on-merge",
+    "Build the exact App change accepted into main, check its result and origin, then install it. Every step is recorded. Failed builds or checks install nothing; extra permissions wait for the owner while the current version keeps running.",
+  ],
+]);
+
 const capabilityDenied = z.object({ code: z.literal("CAPABILITY_DENIED") });
 
 /** Why a template could not become a draft, in the words of its real cause. */
@@ -265,17 +286,19 @@ export function Templates({
 function TemplateDetails({ template }: { template: BundledTemplate }) {
   return (
     <>
-      <MiniCanvas
-        graph={template.definition}
-        layout={template.layout}
-        label={`${template.definition.title} as a canvas`}
-      />
-      <h2>{template.definition.title}</h2>
+      <div className="wf-template-heading">
+        <MiniCanvas
+          graph={template.definition}
+          layout={template.layout}
+          label={`${template.definition.title} as a canvas`}
+        />
+        <h2>{template.definition.title}</h2>
+      </div>
       <p
         className="wf-template-description"
         title={template.definition.description}
       >
-        {template.definition.description}
+        {templateSummaries.get(template.id) ?? template.definition.description}
       </p>
       <div className="wf-actions">
         {Object.entries(template.definition.apps).map(([alias, app]) => {
