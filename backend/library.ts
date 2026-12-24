@@ -173,16 +173,20 @@ export function createWorkflowLibrary({
       };
     }
     const available = await catalog(definitionAppIds(draft.definition));
+    // A draft may be unfinished: it is kept as it is, and what is missing goes
+    // back with the save. Publishing and running refuse it until it is complete.
     const issues = validate(draft.definition, available);
-    if (issues.length) return { kind: "invalid" as const, issues };
     if (!index) throw new Error("Workflow row storage unavailable");
     const body = draftDocument.omit({ revision: true }).parse(draft);
-    return index.drafts.save(
+    const saved = index.drafts.save(
       workflowId,
       body,
       expectedRevision,
       requireActor(),
     );
+    return saved.kind === "saved" && issues.length > 0
+      ? { ...saved, issues }
+      : saved;
   }
   function versions(workflowId: string) {
     workflowIdSchema.parse(workflowId);

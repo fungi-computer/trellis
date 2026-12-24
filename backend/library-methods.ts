@@ -169,7 +169,7 @@ export const libraryMethods = {
   }),
   saveDraft: defineAppMethod({
     description:
-      "Validate and save a Workflow draft using its expected row revision.",
+      "Save a Workflow draft using its expected row revision. An unfinished draft is saved too: the reply's issues say what stops it from being published or run.",
     effect: "write",
     label: "Save a workflow draft",
     requires: ["workflow.run"],

@@ -86,6 +86,7 @@ export function useWorkflowRows(
                 triggerId: row.triggerId,
                 state: row.state,
                 lastError: row.lastError,
+                commit: row.commit,
               },
             })),
             ...events.eventTriggers.map((row) => ({
@@ -94,6 +95,7 @@ export function useWorkflowRows(
                 triggerId: row.triggerId,
                 state: row.state,
                 lastError: row.lastError,
+                commit: row.commit,
               },
             })),
           ]);
@@ -150,6 +152,7 @@ export function useWorkflowRows(
         workflowId: entry.workflowId,
         title: entry.title,
         published: entry.published !== null,
+        commit: entry.published?.commit,
         facts: entry.published
           ? (facts.get(`${entry.workflowId}@${entry.published.commit}`) ?? null)
           : null,

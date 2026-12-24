@@ -1,6 +1,7 @@
 import * as z from "zod";
-import { canonicalJson, validate } from "@fungi.computer/braid";
-import { useEffect, useRef, useState } from "react";
+import * as S from "effect/Schema";
+import { canonicalJson, workflowDefinitionSchema } from "@fungi.computer/braid";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   Draft,
   DraftDocument,
@@ -16,6 +17,14 @@ import { loadCause, type LoadCause } from "./load-cause.js";
 const AUTOSAVE_IDLE_MS = 800;
 /** The canvas asks who saved the draft this often while it is on screen. */
 const HEAD_POLL_MS = 2000;
+/** A failed save is tried again after this long, twice as long each time. */
+const SAVE_RETRY_MS = 5000;
+const SAVE_RETRY_MAX_MS = 60_000;
+/** Leaving waits this long for the last save before it asks the person. */
+const LEAVE_SAVE_MS = 5000;
+
+/** An unfinished definition is stored; one that is not a definition cannot be. */
+const isDefinition = S.is(workflowDefinitionSchema);
 
 /** One in-flight write; idle edits stay local until the last change settles. */
 export function useDraft(store: DraftStore) {
@@ -31,6 +40,11 @@ export function useDraft(store: DraftStore) {
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState<LoadCause | null>(null);
   const [historyError, setHistoryError] = useState<unknown>(null);
+  /** Why the last save failed; it stays until a save succeeds. */
+  const [saveError, setSaveError] = useState<LoadCause | null>(null);
+  /** No save starts while a failed one waits for its next try. */
+  const [retryWaiting, setRetryWaiting] = useState(false);
+  const failedSaves = useRef(0);
   const [conflict, setConflict] = useState(false);
   const [saving, setSaving] = useState(false);
   const [restoring, setRestoring] = useState(false);
@@ -78,6 +92,8 @@ export function useDraft(store: DraftStore) {
         );
         setDraft(loaded.draft);
         setConflict(false);
+        setSaveError(null);
+        setRetryWaiting(false);
       },
       (cause: unknown) => {
         if (active) setError(loadCause(cause));
@@ -237,9 +253,8 @@ export function useDraft(store: DraftStore) {
       saving ||
       restoring ||
       conflict ||
-      error ||
-      (document.durability === "persistent" &&
-        validate(draft.definition, document.catalog).length > 0)
+      retryWaiting ||
+      !isDefinition(draft.definition)
     )
       return;
     setSaving(true);
@@ -248,6 +263,8 @@ export function useDraft(store: DraftStore) {
       .then(
         (result) => {
           if (!live.current) return;
+          failedSaves.current = 0;
+          setSaveError(null);
           if (result.status === "conflict") setConflict(true);
           else {
             setDocument((current) => ({
@@ -260,7 +277,14 @@ export function useDraft(store: DraftStore) {
           }
         },
         (cause: unknown) => {
-          if (live.current) setError(loadCause(cause));
+          if (!live.current) return;
+          failedSaves.current += 1;
+          const next = loadCause(cause);
+          // The same cause again is not a new message to the person.
+          setSaveError((shown) =>
+            JSON.stringify(shown) === JSON.stringify(next) ? shown : next,
+          );
+          setRetryWaiting(true);
         },
       )
       .finally(() => {
@@ -274,8 +298,64 @@ export function useDraft(store: DraftStore) {
     saving,
     restoring,
     conflict,
-    error,
+    retryWaiting,
   ]);
+  useEffect(() => {
+    if (!retryWaiting) return;
+    const timer = window.setTimeout(
+      () => {
+        setRetryWaiting(false);
+      },
+      Math.min(
+        SAVE_RETRY_MS * 2 ** (failedSaves.current - 1),
+        SAVE_RETRY_MAX_MS,
+      ),
+    );
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [retryWaiting]);
+  // A new edit is worth trying at once; it still waits for the idle pause.
+  useEffect(() => {
+    setRetryWaiting(false);
+  }, [draft]);
+  const unsaved = document !== null && draft !== document.draft;
+  const leaving = useRef(new Set<(saved: boolean) => void>());
+  const [leaveAttempt, setLeaveAttempt] = useState(0);
+  useEffect(() => {
+    if (leaving.current.size === 0) return;
+    // Still under way: a save is running, or the next one is about to start.
+    if (
+      unsaved &&
+      !conflict &&
+      !retryWaiting &&
+      draft !== null &&
+      isDefinition(draft.definition)
+    )
+      return;
+    const waiting = [...leaving.current];
+    leaving.current.clear();
+    for (const settle of waiting) settle(!unsaved);
+  }, [unsaved, conflict, retryWaiting, draft, leaveAttempt]);
+  /** Save what is on screen now, without the idle pause: whether it is saved. */
+  const saveNow = useCallback(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const timer = window.setTimeout(() => {
+          leaving.current.delete(settle);
+          resolve(false);
+        }, LEAVE_SAVE_MS);
+        const settle = (saved: boolean) => {
+          window.clearTimeout(timer);
+          resolve(saved);
+        };
+        leaving.current.add(settle);
+        setRetryWaiting(false);
+        setDebouncedDraft(latest.current.draft);
+        setLeaveAttempt((attempt) => attempt + 1);
+      }),
+    [],
+  );
   useEffect(() => {
     const refresh = () => {
       setCatalogAttempt((attempt) => attempt + 1);
@@ -412,7 +492,8 @@ export function useDraft(store: DraftStore) {
       setDraft(restored.draft);
       setDebouncedDraft(restored.draft);
       setConflict(false);
-      setError(null);
+      setSaveError(null);
+      setRetryWaiting(false);
       setVersion(undefined);
       setRestoreNotice(notice);
     } catch (cause) {
@@ -427,10 +508,31 @@ export function useDraft(store: DraftStore) {
       if (live.current) setRestoring(false);
     }
   }
+  /** Keep this window's version: it is saved over the newer one. */
+  async function keepLocal() {
+    try {
+      const newest = await store.load();
+      if (!live.current || !newest) return;
+      setDocument((current) =>
+        current
+          ? { ...current, draft: newest.draft, revision: newest.revision }
+          : current,
+      );
+      setConflict(false);
+      setRetryWaiting(false);
+    } catch (cause) {
+      console.error("The newer draft could not be read", cause);
+      if (live.current) setSaveError(loadCause(cause));
+    }
+  }
   return {
     document,
     draft,
     setDraft,
+    /** This window has changes that are not stored yet. */
+    unsaved,
+    saveNow,
+    keepLocal,
     matchingPublishedVersion:
       draft &&
       latestPublished &&
@@ -443,6 +545,7 @@ export function useDraft(store: DraftStore) {
     },
     versions,
     error,
+    saveError,
     conflict,
     saving,
     catalogError,
@@ -477,7 +580,7 @@ export function useDraft(store: DraftStore) {
     published,
     versionError,
     retrySave: () => {
-      setError(null);
+      setRetryWaiting(false);
     },
     refreshCatalog: () => {
       setCatalogAttempt((attempt) => attempt + 1);

@@ -1,12 +1,20 @@
 import {
   createAppHistory,
   type AppRoot,
+  type AppWindow,
   type HostUi,
 } from "@fungi.computer/agar";
 import { useStore, useWindowStatus } from "@fungi.computer/agar/react";
 import * as z from "zod";
 import { PortableShare, type ShareDialog } from "./sharing/portable-share.js";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
 import { SetupNotice } from "@fungi.computer/caps/blocks/setup-notice";
 import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
@@ -22,6 +30,7 @@ import {
 import { Button } from "@fungi.computer/caps/components/button";
 import { useNarrowEditor } from "./editor/editor-layout.js";
 import { WorkflowEditor } from "./editor/editor.js";
+import type { EditorGuard } from "./editor/unsaved-changes.js";
 import { whileDeliveryPending } from "./editor/delivery-wait.js";
 import { workflowFailureMessage } from "./editor/load-cause.js";
 import {
@@ -76,6 +85,7 @@ export function WorkflowWorkspace({
   permissions,
   openRequest,
   statusApp = null,
+  appWindow,
 }: {
   client: WorkflowClient;
   initialScope?: WorkflowScope;
@@ -87,6 +97,8 @@ export function WorkflowWorkspace({
   openRequest?: AppOpenRequest | null;
   /** The App whose window status bar reports the library. */
   statusApp?: Pick<AppRoot, "ui"> | null;
+  /** Asks before the App's window closes while edits are not saved. */
+  appWindow?: Pick<AppWindow, "onBeforeClose">;
 }) {
   const [content, setContent] = useState<HTMLDivElement | null>(null);
   const narrow = useNarrowEditor(content);
@@ -171,9 +183,49 @@ export function WorkflowWorkspace({
     },
     [history],
   );
+  const editorGuard = useRef<EditorGuard | null>(null);
+  const receiveGuard = useCallback((guard: EditorGuard | null) => {
+    editorGuard.current = guard;
+  }, []);
+  // A first workflow stays open the same way until it is a saved draft.
+  const firstRunGuard = useRef<EditorGuard | null>(null);
+  const receiveFirstRunGuard = useCallback((guard: EditorGuard | null) => {
+    firstRunGuard.current = guard;
+  }, []);
+  const [firstRunOpen, setFirstRunOpen] = useState(scope.kind === "blank");
+  if (scope.kind === "blank" && !firstRunOpen) setFirstRunOpen(true);
+  useEffect(
+    () =>
+      appWindow?.onBeforeClose(async () => {
+        for (const guard of [editorGuard.current, firstRunGuard.current])
+          if (guard && !(await guard.leave())) return false;
+        return true;
+      }),
+    [appWindow],
+  );
   // The editor follows the workflow being viewed, and outlives a visit elsewhere.
-  if (workflowId !== null && workflowId !== editorWorkflowId)
-    setEditorWorkflowId(workflowId);
+  // Edits of the one it leaves are saved first, or the person decides.
+  useLayoutEffect(() => {
+    if (workflowId === null || workflowId === editorWorkflowId) return;
+    const guard = editorWorkflowId === null ? null : editorGuard.current;
+    if (!guard?.unsaved()) {
+      setEditorWorkflowId(workflowId);
+      return;
+    }
+    let active = true;
+    void guard.leave().then((left) => {
+      if (!active) return;
+      if (left || editorWorkflowId === null) setEditorWorkflowId(workflowId);
+      else
+        history.replace({
+          scope: { kind: "workflow", workflowId: editorWorkflowId },
+          selectedRun: null,
+        });
+    });
+    return () => {
+      active = false;
+    };
+  }, [workflowId, editorWorkflowId, history]);
   useEffect(() => {
     if (openRequest?.kind !== "navigate") return;
     if (
@@ -433,6 +485,8 @@ export function WorkflowWorkspace({
             : []),
         ];
   const editing = scope.kind === "workflow";
+  /** Off screen while the workflow opened before it is still being saved. */
+  const editorShown = editing && editorWorkflowId === workflowId;
   const share = browserActions
     ? [
         {
@@ -656,17 +710,21 @@ export function WorkflowWorkspace({
             }
           />
         ) : null}
+        {editing && !editorShown ? (
+          <LoadingState message="Saving your changes…" />
+        ) : null}
         {store && editorWorkflowId ? (
           <WorkflowEditor
             key={editorWorkflowId}
             focusFirstStep={templateToEdit === editorWorkflowId}
             store={store}
-            active={editing}
+            active={editorShown}
             test={{ client, workflowId: editorWorkflowId }}
             notify={notifyRunFailure}
             offer={offer}
             {...(permissions ? { permissions } : {})}
             agentNames={agentNames}
+            onGuard={receiveGuard}
             narrowActions={
               <>
                 {workflowActions.map((command) => (
@@ -702,14 +760,21 @@ export function WorkflowWorkspace({
           />
         ) : null}
       </div>
-      {firstRun ? (
+      {firstRunOpen ? (
         <FirstRun
-          key={scope.kind}
           client={client}
+          active={firstRun}
+          onGuard={receiveFirstRunGuard}
           permissions={permissions}
           offer={offer}
           openGrove={openGrove}
           onCreated={(id, _kind: StartKind | null, started) => {
+            setFirstRunOpen(false);
+            // Saved after the person went elsewhere: it is in the list there.
+            if (!firstRun) {
+              refreshLibrary();
+              return;
+            }
             choose(id);
             if (started) {
               setBuilding({ workflowId: id, target: started });

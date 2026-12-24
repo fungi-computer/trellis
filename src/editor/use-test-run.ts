@@ -86,6 +86,7 @@ export function useTestRun({
   }, []);
   const identity = useRef<{ key: string; id: string } | null>(null);
   const attempt = useRef(0);
+  const starting = useRef(false);
   useEffect(() => {
     attempt.current += 1;
     setPhase(idle);
@@ -100,6 +101,8 @@ export function useTestRun({
     async (step: string | undefined, allowWrites: boolean) => {
       if (target === undefined || definition === undefined) return;
       if (revision === undefined) return;
+      // A double press is one test.
+      if (starting.current) return;
       const mine = ++attempt.current;
       const scope = testScope(definition, step);
       if (scope === null) {
@@ -116,6 +119,7 @@ export function useTestRun({
         return;
       }
       setPhase({ kind: "starting", step });
+      starting.current = true;
       try {
         // A test of an App needs the installation of each App the draft names.
         const { apps } = await target.client.catalog();
@@ -154,6 +158,9 @@ export function useTestRun({
         if (step !== undefined) request.step = step;
         if (allowWrites) request.allowWrites = true;
         const reply = await target.client.testDraft(request);
+        // Answered: the next press is a new test. The id is kept only when the
+        // answer was lost, so that trying again cannot start a second one.
+        identity.current = null;
         if (mine !== attempt.current) return;
         if ("kind" in reply && reply.kind === "writes_need_confirmation")
           setPhase({ kind: "confirm", step, writes: reply.steps });
@@ -186,6 +193,8 @@ export function useTestRun({
           );
           reporter.current(message);
         }
+      } finally {
+        starting.current = false;
       }
     },
     [target, definition, revision, setNotice],

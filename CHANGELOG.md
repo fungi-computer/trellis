@@ -1,5 +1,35 @@
 # @fungi.computer/trellis
 
+## 0.41.9
+
+### Patch Changes
+
+- Changes since 0.41.8:
+
+  - fix(trellis): give workflow names a full touch target
+  - fix(trellis): count only the saves an Agent made for this request
+  - fix(trellis): keep reading a run after one failed read
+  - fix(trellis): say when a trigger still starts an older version
+  - fix(trellis): start a new run on every new press of Run or Test
+  - fix(trellis): keep unsaved edits when a save fails or the window closes
+  - fix(trellis): save a workflow draft that is not finished yet
+  - fix(trellis): name close in version history
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/braid@0.9.23
+  - @fungi.computer/caps@0.27.8
+  - @fungi.computer/maosaico@0.3.5
+  - @fungi.computer/watchdog@0.4.4
+  - @fungi.computer/workflows-wire@0.7.120
+  - @fungi.computer/agar-browser@0.4.8
+  - @fungi.computer/agar@0.49.5
+  - @fungi.computer/puffball@0.26.15
+  - @fungi.computer/shiitake-extensions@0.17.91
+
 ## 0.41.8
 
 ### Patch Changes

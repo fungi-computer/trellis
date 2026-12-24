@@ -1,10 +1,11 @@
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import * as z from "zod";
 import { typedFailureMessage } from "@fungi.computer/agar/errors";
 import type { HostUi } from "@fungi.computer/agar";
 import { Button } from "@fungi.computer/caps/components/button";
 import { Sigil } from "@fungi.computer/sigils";
 import { WorkflowEditor } from "./editor/editor.js";
+import type { EditorGuard } from "./editor/unsaved-changes.js";
 import {
   emptyDraft,
   type Draft,
@@ -28,12 +29,12 @@ export type StartKind = "schedule" | "event" | "hand";
 /**
  * A draft that lives in this window until the first edit. Nothing is saved,
  * and Git access is not asked for, until the person changes something; then
- * `persist` creates the real draft and the workspace moves onto it.
+ * `create` makes the real draft, once, and every later edit is saved to it.
  */
 export function firstRunStore(
   client: WorkflowClient,
-  persist: (draft: Draft) => Promise<void>,
-): DraftStore {
+  create: (draft: Draft) => Promise<string>,
+): DraftStore & { readonly createdId: () => string | null } {
   const discovery = rowDraftStore(client, "first-run");
   let known: DraftCatalog = { catalog: {}, appDisplay: {}, palette: {} };
   let document: DraftDocument = {
@@ -42,27 +43,39 @@ export function firstRunStore(
     ...known,
     durability: "memory",
   };
+  let created: Readonly<{ id: string; store: DraftStore }> | null = null;
   const untouched = (draft: Draft) =>
     JSON.stringify(draft) === JSON.stringify(emptyDraft());
   return {
+    createdId: () => created?.id ?? null,
     async readCatalog(appIds) {
       known = await discovery.readCatalog(appIds);
       document = { ...document, ...known };
       return known;
     },
     load(version) {
+      if (created) return created.store.load(version);
       return Promise.resolve(
         version === undefined ? structuredClone(document) : null,
       );
     },
     async save(next, expectedRevision) {
+      if (created) return created.store.save(next, expectedRevision);
       if (expectedRevision !== document.revision)
         return { status: "conflict", document: structuredClone(document) };
-      if (!untouched(next)) await persist(next);
+      if (untouched(next))
+        return {
+          status: "saved",
+          document: { ...structuredClone(document), draft: next },
+        };
+      const id = await create(next);
+      created = { id, store: rowDraftStore(client, id) };
+      // The row's first save is its revision 1.
       document = structuredClone({
         ...document,
         draft: next,
-        revision: document.revision + 1,
+        revision: 1,
+        durability: "persistent",
       });
       return { status: "saved", document: structuredClone(document) };
     },
@@ -104,8 +117,13 @@ export function FirstRun({
   onFail,
   offer,
   openGrove,
+  active = true,
+  onGuard,
 }: {
   client: WorkflowClient;
+  /** Off screen, it keeps its edits but draws nothing. */
+  active?: boolean;
+  onGuard?: (guard: EditorGuard | null) => void;
   permissions?: Pick<HostUi, "requestAppPermissions"> | undefined;
   /**
    * The real draft exists: `kind` says which tool to open it on, and `building`
@@ -125,6 +143,19 @@ export function FirstRun({
 }) {
   const pending = useRef<StartKind | null>(null);
   const [asking, setAsking] = useState(false);
+  // One draft at a time: a second press never makes a second workflow.
+  const making = useRef<Promise<string> | null>(null);
+  const [creating, setCreating] = useState(false);
+  function make(draft: Draft) {
+    if (making.current) return making.current;
+    setCreating(true);
+    const request = makeDraft(draft).finally(() => {
+      making.current = null;
+      setCreating(false);
+    });
+    making.current = request;
+    return request;
+  }
   /** Save the first draft, asking for Git access when it is needed, and say where. */
   async function makeDraft(draft: Draft) {
     const make = () => client.createDraft("workflow", draft);
@@ -158,10 +189,19 @@ export function FirstRun({
     }
     return id;
   }
-  async function create(draft: Draft) {
-    onCreated(await makeDraft(draft), pending.current);
-  }
-  const store = useMemo(() => firstRunStore(client, create), [client]);
+  const makeRef = useRef(make);
+  makeRef.current = make;
+  const store = useMemo(
+    () => firstRunStore(client, (draft) => makeRef.current(draft)),
+    [client],
+  );
+  const created = useRef(onCreated);
+  created.current = onCreated;
+  // The workspace moves on only when nothing typed here is still unsaved.
+  const moveOn = useCallback(() => {
+    const id = store.createdId();
+    if (id !== null) created.current(id, pending.current);
+  }, [store]);
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const choices: readonly { kind: StartKind; label: string }[] = [
     { kind: "schedule", label: "On a schedule" },
@@ -169,8 +209,13 @@ export function FirstRun({
     { kind: "hand", label: "When I press Run" },
   ];
   return (
-    <div className="wf-first-run">
-      <WorkflowEditor store={store} active />
+    <div className="wf-first-run" hidden={!active}>
+      <WorkflowEditor
+        store={store}
+        active={active}
+        onGuard={onGuard}
+        onStored={moveOn}
+      />
       <section
         className="wf-first-start"
         aria-label="What starts this workflow?"
@@ -184,7 +229,7 @@ export function FirstRun({
             inline
             client={client}
             workflowId={null}
-            prepare={() => makeDraft(startDraft("hand", zone))}
+            prepare={() => make(startDraft("hand", zone))}
             building={null}
             onBuilding={(target, id) => {
               if (target !== null) onCreated(id, null, target);
@@ -204,11 +249,15 @@ export function FirstRun({
               <Button
                 key={kind}
                 variant="outline"
+                disabled={creating}
                 onClick={() => {
+                  if (making.current) return;
                   pending.current = kind;
                   // The editor reports its own failed save; a Start choice toasts it.
-                  create(startDraft(kind, zone)).then(
-                    undefined,
+                  make(startDraft(kind, zone)).then(
+                    (id) => {
+                      onCreated(id, kind);
+                    },
                     (cause: unknown) => {
                       onFail(
                         cause instanceof Error

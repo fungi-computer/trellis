@@ -50,7 +50,7 @@ const deniedRefusal = S.Struct({
 const isDeniedRefusal = S.is(deniedRefusal);
 
 /**
- * Run a read whose failure the editor explains to the person: a refused or
+ * Run a call whose failure the editor explains to the person: a refused or
  * unreachable transport and a reply that does not decode become typed causes.
  */
 async function reading<T>(
@@ -341,10 +341,12 @@ export function workflowClient(
       at: "draft" | { commit: string } = "draft",
     ) => reading("workflow", () => loadWorkflowRaw(workflowId, at)),
     saveDraft: (workflowId: string, draft: Draft, expectedRevision: number) =>
-      call(
-        "saveDraft",
-        { workflowId, draft, expectedRevision },
-        contract.saveReply,
+      reading("workflow", () =>
+        call(
+          "saveDraft",
+          { workflowId, draft, expectedRevision },
+          contract.saveReply,
+        ),
       ),
     exportWorkflow: (
       input: Parameters<

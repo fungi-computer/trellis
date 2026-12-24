@@ -41,7 +41,13 @@
   min-height: calc(2rem - 2px);
   height: calc(2rem - 2px);
 }
-.wf-ask-bar .wf-ask-end {
+/* Saying why nothing happens may take a second line in a narrow window. */
+.wf-ask-bar .wf-ask-building[data-stuck] {
+  flex-wrap: wrap;
+  height: auto;
+  padding-block: var(--spacing-xs);
+}
+.wf-ask-bar .wf-ask-building button {
   block-size: 1.5rem;
   min-block-size: 0;
 }

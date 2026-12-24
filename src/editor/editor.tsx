@@ -39,6 +39,7 @@ import {
 } from "./graph-address.js";
 import { connect, removeNode } from "./graph.js";
 import { Triggers } from "../triggers/triggers.js";
+import { useOlderTriggers } from "../triggers/use-older-triggers.js";
 import { Inspector } from "./inspector.js";
 import { DraftDiffOverlay } from "./draft-diff-overlay.js";
 import { nodePresentation } from "./graph-presentation.js";
@@ -70,6 +71,12 @@ import { VersionHistory } from "./version-history.js";
 import { CatalogLoadingProvider } from "./catalog-loading.js";
 import { useChrome, type ChromeParts } from "@fungi.computer/agar/react";
 import { loadCauseWords, workflowFailureMessage } from "./load-cause.js";
+import {
+  ConflictDialog,
+  LeaveDialog,
+  useUnsavedGuard,
+  type EditorGuard,
+} from "./unsaved-changes.js";
 import "./editor.css";
 
 export type WorkflowEditorProps = {
@@ -92,6 +99,10 @@ export type WorkflowEditorProps = {
   agentNames?: Readonly<Record<string, string>>;
   /** Secondary workflow actions share the compact phone footer. */
   narrowActions?: ReactNode;
+  /** Receives the check to make before this editor is closed or replaced. */
+  onGuard?: (guard: EditorGuard | null) => void;
+  /** Everything on screen is stored, including the first edit of a new draft. */
+  onStored?: () => void;
 };
 /** Adds the editor's commands and status to the header. */
 function ChromeSlot({
@@ -123,11 +134,24 @@ function Editor({
   permissions,
   agentNames,
   narrowActions,
+  onGuard,
+  onStored,
 }: WorkflowEditorProps) {
   const [root, setRoot] = useState<HTMLElement | null>(null);
   const narrow = useNarrowEditor(root);
   const headerRef = useAppHeaderRef();
   const state = useDraft(store);
+  const guard = useUnsavedGuard(state, onGuard);
+  const older = useOlderTriggers({
+    client: testTarget?.client,
+    workflowId: testTarget?.workflowId,
+    versions: state.versions,
+  });
+  const [resolving, setResolving] = useState(false);
+  const stored = (state.document?.revision ?? 0) > 0 && !state.unsaved;
+  useEffect(() => {
+    if (stored) onStored?.();
+  }, [stored, onStored]);
   const reportFailure = useRunNotice();
   // The host and standalone editor share the same cause-toast owner.
   const { restoreError } = state;
@@ -283,24 +307,34 @@ function Editor({
     );
   }, [historyCause, reportFailure]);
   const conflict = state.conflict || state.remoteChange !== null;
-  const saveCause = !loading ? state.error : null;
+  const reloadCause = !loading ? state.error : null;
+  useEffect(() => {
+    if (!reloadCause) return undefined;
+    return reportFailure(
+      `The saved draft could not be opened: ${loadCauseWords(reloadCause)} Your edits are still in this window.`,
+      () => {
+        actions.current.reload();
+      },
+    );
+  }, [reloadCause, reportFailure]);
+  const { saveError } = state;
   useEffect(() => {
     if (restoreError) return undefined;
     if (conflict) {
-      const message = `${state.remoteChange?.by === "agent" ? "An Agent changed this draft" : "This draft changed elsewhere"}. Your edits are still in this window; discard your local edits to open the latest draft.`;
+      const message = `${state.remoteChange?.by === "agent" ? "An Agent changed this draft" : "This draft changed elsewhere"}. Your edits are still in this window: choose which version to keep.`;
       if (offer)
         return offer(message, {
-          label: "Discard local edits and reload",
+          label: "Choose version",
           persistent: true,
           onSelect: () => {
-            actions.current.reload();
+            setResolving(true);
           },
         });
       return reportFailure(message);
     }
-    if (saveCause)
+    if (saveError)
       return reportFailure(
-        `Draft could not be saved: ${loadCauseWords(saveCause)} Your edits remain in this window.`,
+        `Draft could not be saved: ${loadCauseWords(saveError)} Your edits remain in this window, and Trellis keeps trying.`,
         () => {
           actions.current.retrySave();
         },
@@ -309,11 +343,28 @@ function Editor({
   }, [
     conflict,
     state.remoteChange?.by,
-    saveCause,
+    saveError,
     restoreError,
     reportFailure,
     offer,
   ]);
+  const { failure: moveFailure, move: moveTriggers } = older;
+  const running = older.older?.running;
+  const newest = older.older?.latest;
+  useEffect(() => {
+    if (moveFailure) return reportFailure(moveFailure);
+    if (running === undefined || newest === undefined) return undefined;
+    return offer?.(
+      `${newest} is published, but this workflow still starts ${running} by itself.`,
+      {
+        label: `Switch to ${newest}`,
+        persistent: true,
+        onSelect: () => {
+          void moveTriggers();
+        },
+      },
+    );
+  }, [moveFailure, moveTriggers, running, newest, offer, reportFailure]);
   useEffect(() => {
     if (publishError) return reportFailure(publishError);
     return undefined;
@@ -622,8 +673,10 @@ function Editor({
         durability: document.durability,
         unsaved: state.draft !== state.document?.draft,
         saving: state.saving,
-        conflict: state.conflict,
-        saveFailed: state.error !== null,
+        conflict,
+        saveFailed: state.saveError !== null,
+        olderTriggers: older.older,
+        movingTriggers: older.moving,
         catalogLoading: state.catalogLoading,
         catalogFailed: state.catalogError !== null,
         problems: issues.length,
@@ -659,6 +712,15 @@ function Editor({
         },
         publish,
         approveAccess,
+        saveNow: () => {
+          actions.current.retrySave();
+        },
+        moveTriggers: () => {
+          void older.move();
+        },
+        resolveConflict: () => {
+          setResolving(true);
+        },
       },
     ),
   };
@@ -685,6 +747,7 @@ function Editor({
       data-mode="build"
       data-view={view}
       ref={setRoot}
+      hidden={!active}
     >
       <CatalogLoadingProvider value={state.catalogLoading}>
         <ChromeSlot active={active} parts={chromeParts} />
@@ -884,6 +947,7 @@ function Editor({
                       client={testTarget.client}
                       workflowId={testTarget.workflowId}
                       draftState={state}
+                      older={older}
                     />
                   </div>
                 ) : null}
@@ -942,15 +1006,16 @@ function Editor({
             }}
           />
         ) : null}
-        {conflict && !offer ? (
-          <Button
-            variant="ghost"
-            disabled={state.saving}
-            onClick={state.reload}
-          >
-            Discard local edits and reload
-          </Button>
-        ) : null}
+        <LeaveDialog {...guard} />
+        <ConflictDialog
+          open={resolving && conflict}
+          onOpenChange={setResolving}
+          byAgent={state.remoteChange?.by === "agent"}
+          onKeep={() => {
+            void state.keepLocal();
+          }}
+          onUseNewer={state.reload}
+        />
       </CatalogLoadingProvider>
     </main>
   );

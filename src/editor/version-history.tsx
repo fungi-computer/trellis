@@ -43,7 +43,7 @@ export function VersionHistory({
   return (
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader>
+        <DialogHeader closeLabel="Close version history">
           <DialogTitle>Version history</DialogTitle>
           <DialogDescription>
             Open a published version to read it. Restore it from there.

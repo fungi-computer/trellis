@@ -17,6 +17,7 @@ import { useEffect, useRef, useState } from "react";
 import { DataList, DataRow } from "@fungi.computer/caps/components/data-list";
 import { Field, FieldSet } from "@fungi.computer/caps/components/field";
 import { Select } from "@fungi.computer/caps/components/select";
+import { Button } from "@fungi.computer/caps/components/button";
 import { Switch } from "@fungi.computer/caps/components/switch";
 import { Status } from "@fungi.computer/caps/components/status";
 import { LoadingState } from "@fungi.computer/caps/blocks/loading-state";
@@ -30,12 +31,21 @@ import type { WorkflowDefinition } from "@fungi.computer/braid";
 import { useChrome } from "@fungi.computer/agar/react";
 import type { useDraft } from "../editor/use-draft.js";
 import { useRunNotice } from "../runs/run-notice.js";
+import type { useOlderTriggers } from "./use-older-triggers.js";
 
 /** Presentation port for the selected Workflow's currently declared triggers. */
 export type TriggerRow = {
   triggerId: string;
   state: "active" | "paused" | "cancelled" | "finished";
   lastError: string | null;
+  /** The host's own identity of this registration. */
+  registrationId?: string;
+  /** The published commit it starts, and what it was switched on with. */
+  commit?: string | undefined;
+  bindings?: WorkflowTriggerTarget["bindings"] | undefined;
+  delivery?: RunDelivery | undefined;
+  /** Still registered, though the published version no longer declares it. */
+  retired?: true;
 };
 
 export type TriggerControl = {
@@ -44,21 +54,31 @@ export type TriggerControl = {
     triggerId: string,
     bindings: WorkflowTriggerTarget["bindings"],
     delivery?: RunDelivery,
-  ): Promise<{ kind: "armed" } | { kind: "refused"; reason: string }>;
+  ): Promise<
+    | { kind: "armed"; registrationId?: string }
+    | { kind: "refused"; reason: string }
+  >;
+  /** `registrationId` names one registration; else the declared trigger's own. */
   disarm(
     triggerId: string,
+    registrationId?: string,
   ): Promise<
     { kind: "disarmed" | "not_found" } | { kind: "refused"; reason: string }
   >;
 };
 
-/** List by Workflow and declaration; the selected commit is used only when arming. */
+/**
+ * Registrations by Workflow and declaration. Each keeps the commit it was armed
+ * with, so publishing does not move it; arming uses the selected commit.
+ */
 export function createTriggerControl(
   client: WorkflowClient,
   definition: WorkflowDefinition,
   publication: Omit<WorkflowTriggerTarget, "triggerId" | "bindings">,
 ): TriggerControl {
-  let controls = new Map<string, { on: "schedule" | "event"; id: string }>();
+  type Registration = { on: "schedule" | "event"; id: string };
+  let controls = new Map<string, Registration>();
+  let registrations = new Map<string, Registration>();
   const declared = new Map(
     (definition.triggers ?? []).map((trigger) => [trigger.id, trigger.on]),
   );
@@ -66,6 +86,7 @@ export function createTriggerControl(
     async list() {
       // A failed refresh must not leave previously read control IDs usable.
       controls.clear();
+      registrations.clear();
       const [schedules, events] = await Promise.all([
         // One native maximum-sized page is a work budget, not a retention cap.
         client.listTriggers({ limit: 100 }),
@@ -77,43 +98,46 @@ export function createTriggerControl(
         throw new Error(
           "Schedule state is incomplete. This view cannot load another page; controls are unavailable.",
         );
-      const next = new Map<string, { on: "schedule" | "event"; id: string }>();
-      const rows: Awaited<ReturnType<TriggerControl["list"]>>[number][] = [];
-      for (const row of schedules.schedules) {
-        if (
-          row.workflowId !== publication.workflowId ||
-          declared.get(row.triggerId) !== "schedule"
-        )
-          continue;
-        if (next.has(row.triggerId))
-          throw new Error(
-            `Multiple registrations match trigger "${row.triggerId}"; controls are unavailable.`,
-          );
-        next.set(row.triggerId, { on: "schedule", id: row.scheduleId });
-        rows.push({
+      const next = new Map<string, Registration>();
+      const known = new Map<string, Registration>();
+      const rows: TriggerRow[] = [];
+      const found = [
+        ...schedules.schedules.map((row) => ({
+          ...row,
+          on: "schedule" as const,
+          id: row.scheduleId,
+        })),
+        ...events.eventTriggers.map((row) => ({
+          ...row,
+          on: "event" as const,
+          id: row.eventTriggerId,
+        })),
+      ].filter((row) => row.workflowId === publication.workflowId);
+      for (const row of found) {
+        const shown: TriggerRow = {
           triggerId: row.triggerId,
           state: row.state,
           lastError: row.lastError,
-        });
-      }
-      for (const row of events.eventTriggers) {
-        if (
-          row.workflowId !== publication.workflowId ||
-          declared.get(row.triggerId) !== "event"
-        )
-          continue;
-        if (next.has(row.triggerId))
-          throw new Error(
-            `Multiple registrations match trigger "${row.triggerId}"; controls are unavailable.`,
-          );
-        next.set(row.triggerId, { on: "event", id: row.eventTriggerId });
-        rows.push({
-          triggerId: row.triggerId,
-          state: row.state,
-          lastError: row.lastError,
-        });
+          registrationId: row.id,
+          commit: row.commit,
+          bindings: row.bindings,
+          delivery: row.delivery,
+        };
+        const registration = { on: row.on, id: row.id };
+        if (declared.get(row.triggerId) === row.on) {
+          if (next.has(row.triggerId))
+            throw new Error(
+              `Multiple registrations match trigger "${row.triggerId}"; controls are unavailable.`,
+            );
+          next.set(row.triggerId, registration);
+          rows.push(shown);
+        } else if (row.state === "active" || row.state === "paused")
+          rows.push({ ...shown, retired: true });
+        else continue;
+        known.set(row.id, registration);
       }
       controls = next;
+      registrations = known;
       return rows;
     },
     async arm(triggerId, bindings, delivery) {
@@ -129,10 +153,17 @@ export function createTriggerControl(
       if ("error" in reply) throw new Error(reply.error);
       return reply.kind === "refused"
         ? { kind: "refused", reason: reply.reason }
-        : { kind: "armed" };
+        : {
+            kind: "armed",
+            registrationId:
+              "scheduleId" in reply ? reply.scheduleId : reply.eventTriggerId,
+          };
     },
-    async disarm(triggerId) {
-      const control = controls.get(triggerId);
+    async disarm(triggerId, registrationId) {
+      const control =
+        registrationId === undefined
+          ? controls.get(triggerId)
+          : registrations.get(registrationId);
       if (!control)
         throw new Error(
           "Trigger state changed. Retry to read its current state.",
@@ -153,12 +184,15 @@ export function Triggers({
   workflowId,
   control,
   draftState,
+  older,
 }: {
   client: WorkflowClient;
   workflowId: string | null;
   control?: TriggerControl;
   /** The editor's shared draft state; trigger edits autosave with canvas edits. */
   draftState?: ReturnType<typeof useDraft>;
+  /** What is switched on but still starts an older version. */
+  older?: ReturnType<typeof useOlderTriggers>;
 }) {
   const notify = useRunNotice();
   const publication = draftState?.versions.at(0)?.version;
@@ -229,9 +263,8 @@ export function Triggers({
             Object.keys(doc.definition.apps).length
               ? client.catalog()
               : Promise.resolve({ apps: [] }),
-            doc.definition.triggers?.length
-              ? nextControl.list()
-              : Promise.resolve([]),
+            // Read even without triggers: an older version may still be on.
+            nextControl.list(),
             client.chatChoices(),
           ]);
           const defaults = Object.fromEntries(
@@ -267,10 +300,16 @@ export function Triggers({
       active = false;
       generation.current++;
     };
-  }, [client, workflowId, control, attempt, publication]);
+  }, [client, workflowId, control, attempt, publication, older?.moved]);
   const triggers = definition?.triggers ?? [];
   const state = switchState(triggers, armed);
-  const status = definition ? switchStatus(triggers, armed, now) : undefined;
+  // An older version keeps its own times; the published ones would mislead.
+  const stale = older?.older != null;
+  const status = !definition
+    ? undefined
+    : stale
+      ? switchLabel(state)
+      : switchStatus(triggers, armed, now);
   useChrome(
     "triggers",
     status === undefined
@@ -332,6 +371,7 @@ export function Triggers({
       setFailures(missed);
       setFailedVerb(on ? "on" : "off");
       setNow(Date.now());
+      older?.refresh();
     } catch {
       if (current === generation.current)
         setError(
@@ -360,7 +400,7 @@ export function Triggers({
   );
   const upcoming = triggers
     .flatMap((trigger) =>
-      trigger.on === "schedule" && (!anyOn || onIds.has(trigger.id))
+      !stale && trigger.on === "schedule" && (!anyOn || onIds.has(trigger.id))
         ? nextRuns(trigger.cron, 3, now).map((at) => ({ at, trigger }))
         : [],
     )
@@ -424,13 +464,38 @@ export function Triggers({
                 </h2>
                 <p className="text-sm text-(--stipe-fg-muted)">
                   {state.kind === "on"
-                    ? "Every trigger below starts this workflow by itself."
+                    ? older?.older
+                      ? `Every trigger below is on, but still starts ${older.older.running}.`
+                      : "Every trigger below starts this workflow by itself."
                     : state.kind === "partly"
                       ? `${state.notOn.join(", ")} ${state.notOn.length === 1 ? "is" : "are"} off. Check the trigger below, choose an available App installation, then switch on again.`
                       : state.kind === "unavailable"
                         ? "Add a schedule or an App event below to switch this workflow on."
                         : "Nothing starts this workflow by itself. You can still run it by hand."}
                 </p>
+                {older?.older ? (
+                  <div
+                    role="status"
+                    className="flex flex-col items-start gap-xs"
+                  >
+                    <p className="text-sm">
+                      {older.older.latest} is published, but{" "}
+                      {older.older.running} still starts by itself.
+                    </p>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={older.moving || ahead}
+                      onClick={() => {
+                        void older.move();
+                      }}
+                    >
+                      {older.moving
+                        ? "Switching…"
+                        : `Switch to ${older.older.latest}`}
+                    </Button>
+                  </div>
+                ) : null}
                 {ahead ? (
                   <p role="status" className="text-sm text-(--stipe-fg-muted)">
                     Publish your trigger changes first; the switch uses the

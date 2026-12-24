@@ -4,6 +4,7 @@ import { runSection, type RunStatus } from "../runs/run-state.js";
 import { cadenceWords, nextRuns, runWords } from "../triggers/schedule.js";
 import { eventLabel } from "../triggers/event-label.js";
 import {
+  olderRows,
   switchState,
   type SwitchState,
   type Trigger,
@@ -50,6 +51,8 @@ export type HomeRow = Readonly<{
   switch: RowSwitch;
   last: LastRun | null;
   next: string | null;
+  /** Something is on that still starts a version before the published one. */
+  older: boolean;
 }>;
 
 /** What one workflow's published definition says about when it starts. */
@@ -180,6 +183,8 @@ export function homeRow(input: {
   workflowId: string;
   title: string;
   published: boolean;
+  /** The published commit, which what is on should start. */
+  commit?: string | undefined;
   facts: PublishedFacts | null;
   registrations: readonly TriggerRow[];
   run: WorkflowRunListItem | undefined;
@@ -193,6 +198,10 @@ export function homeRow(input: {
         switchState(triggers, input.registrations).kind === "unavailable"
       ? { kind: "by-hand" }
       : switchState(triggers, input.registrations);
+  const older =
+    input.commit === undefined
+      ? []
+      : olderRows(input.registrations, input.commit);
   return {
     workflowId: input.workflowId,
     title: input.title,
@@ -205,8 +214,14 @@ export function homeRow(input: {
     last: lastRun(input.run, input.status, input.now),
     next:
       state.kind === "on" || state.kind === "partly"
-        ? nextWords(triggers, input.registrations, input.now)
+        ? // An older version keeps its own times, which are not these.
+          nextWords(
+            triggers,
+            input.registrations.filter((row) => !older.includes(row)),
+            input.now,
+          )
         : null,
+    older: older.length > 0,
   };
 }
 

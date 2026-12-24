@@ -262,6 +262,14 @@ export function WorkflowsHome({
                   {row.published ? null : (
                     <span className="wf-muted wf-home-draft">Draft</span>
                   )}
+                  {row.older ? (
+                    <span
+                      className="wf-muted wf-home-draft"
+                      title="Open it to switch its triggers to the newest version."
+                    >
+                      Starts an older version
+                    </span>
+                  ) : null}
                   <span
                     className="wf-home-schedule-summary"
                     title={

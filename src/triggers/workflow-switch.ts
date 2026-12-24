@@ -1,5 +1,8 @@
 import type { WorkflowDefinition } from "@fungi.computer/braid";
-import type { RunDelivery } from "@fungi.computer/workflows-wire";
+import type {
+  RunDelivery,
+  WorkflowTriggerTarget,
+} from "@fungi.computer/workflows-wire";
 import { nextRuns, runWords } from "./schedule.js";
 import type { TriggerControl, TriggerRow } from "./triggers.js";
 
@@ -17,11 +20,14 @@ export type SwitchState =
 const armable = (triggers: readonly Trigger[]) =>
   triggers.filter((trigger) => trigger.on !== "webhook");
 
-export const triggerName = (trigger: Trigger) => trigger.title ?? trigger.id;
+export const triggerName = (trigger: Pick<Trigger, "id" | "title">) =>
+  trigger.title ?? trigger.id;
 
 const activeIds = (rows: readonly TriggerRow[]) =>
   new Set(
-    rows.filter((row) => row.state === "active").map((row) => row.triggerId),
+    rows
+      .filter((row) => row.state === "active" && row.retired !== true)
+      .map((row) => row.triggerId),
   );
 
 /** One switch for every armable trigger: on when all are armed, partly on when some are. */
@@ -49,10 +55,10 @@ export type SwitchFailure = Readonly<{
   reason: string;
 }>;
 
-async function applyEach(
-  triggers: readonly Trigger[],
+async function applyEach<Item extends Pick<Trigger, "id" | "title">>(
+  triggers: readonly Item[],
   act: (
-    trigger: Trigger,
+    trigger: Item,
   ) => Promise<{ kind: string; reason?: string } | undefined>,
   fallback: string,
 ): Promise<readonly SwitchFailure[]> {
@@ -99,28 +105,99 @@ export function switchOn(
   );
 }
 
+/** Active registrations that start another version than the published one. */
+export const olderRows = (rows: readonly TriggerRow[], commit: string) =>
+  rows.filter(
+    (row) =>
+      row.state === "active" &&
+      (row.retired === true ||
+        (row.commit !== undefined && row.commit !== commit)),
+  );
+
+/**
+ * Move what still starts an older version to the published one, with the Apps
+ * and chat it was switched on with. A trigger the new version dropped is
+ * turned off. The old registration goes only once the new one stands.
+ */
+export async function moveToPublished(
+  control: TriggerControl,
+  triggers: readonly Trigger[],
+  older: readonly TriggerRow[],
+  apps: Readonly<{
+    aliases: readonly string[];
+    chosen: Partial<WorkflowTriggerTarget["bindings"]>;
+  }>,
+): Promise<readonly SwitchFailure[]> {
+  const failures: SwitchFailure[] = [];
+  for (const row of older) {
+    const trigger = row.retired
+      ? undefined
+      : triggers.find((item) => item.id === row.triggerId);
+    const bindings = Object.fromEntries(
+      apps.aliases.map((alias) => [
+        alias,
+        row.bindings?.[alias] ?? apps.chosen[alias] ?? "",
+      ]),
+    );
+    failures.push(
+      ...(await applyEach(
+        [trigger ?? { id: row.triggerId }],
+        async () => {
+          if (trigger) {
+            const unchosen = apps.aliases.find((alias) => !bindings[alias]);
+            if (unchosen !== undefined)
+              return {
+                kind: "refused",
+                reason: `Choose which ${unchosen} to use on the Start step, then switch it on.`,
+              };
+            const armed = await control.arm(trigger.id, bindings, row.delivery);
+            // The same person's registration is replaced in place.
+            if (
+              armed.kind === "refused" ||
+              armed.registrationId === row.registrationId
+            )
+              return armed;
+          }
+          return control.disarm(row.triggerId, row.registrationId);
+        },
+        "It could not be moved to the new version.",
+      )),
+    );
+  }
+  return failures;
+}
+
 /** Disarm every registration that exists, active or paused. */
-export function switchOff(
+export async function switchOff(
   control: TriggerControl,
   triggers: readonly Trigger[],
   rows: readonly TriggerRow[],
 ) {
-  const present = new Set(rows.map((row) => row.triggerId));
-  return applyEach(
+  const declared = rows.filter((row) => row.retired !== true);
+  const present = new Set(declared.map((row) => row.triggerId));
+  const off = await applyEach(
     armable(triggers).filter((trigger) => present.has(trigger.id)),
     (trigger) => control.disarm(trigger.id),
     "It could not be turned off.",
   );
+  const retired = await moveToPublished(
+    control,
+    triggers,
+    rows.filter((row) => row.retired === true),
+    { aliases: [], chosen: {} },
+  );
+  return [...off, ...retired];
 }
 
 /** Name what did not change: `"Weekly digest" did not turn on: reason`. */
 export function failureWords(
   failures: readonly SwitchFailure[],
-  verb: "on" | "off" = "on",
+  verb: "on" | "off" | "move" = "on",
 ) {
   return failures
     .map(
-      (failure) => `"${failure.title}" did not turn ${verb}: ${failure.reason}`,
+      (failure) =>
+        `"${failure.title}" did not ${verb === "move" ? "move to the new version" : `turn ${verb}`}: ${failure.reason}`,
     )
     .join(" ");
 }

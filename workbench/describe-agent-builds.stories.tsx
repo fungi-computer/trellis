@@ -90,5 +90,10 @@ export const MossBuilds = () => (
   <Panel building={{ agentId: mossId, sessionId: "garden" }} saves={2} />
 );
 
+/** Nothing saved for a while: it says so and points at the Agent's chat. */
+export const MossWaits = () => (
+  <Panel building={{ agentId: mossId, sessionId: "garden" }} saves={0} />
+);
+
 /** No chat to ask: the panel offers Open Grove instead of a dead Send. */
 export const NoChats = () => <Panel building={null} chosen={[]} />;

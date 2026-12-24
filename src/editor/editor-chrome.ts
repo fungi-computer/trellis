@@ -23,6 +23,9 @@ export type EditorChromeState = Readonly<{
   saving: boolean;
   conflict: boolean;
   saveFailed: boolean;
+  /** Schedules or App events are on, but still start an older version. */
+  olderTriggers?: Readonly<{ running: string; latest: string }> | null;
+  movingTriggers?: boolean;
   catalogLoading: boolean;
   catalogFailed: boolean;
   problems: number;
@@ -52,6 +55,9 @@ export type EditorChromeActions = Readonly<{
   testWorkflow: () => void;
   publish: (runAfter: boolean) => void;
   approveAccess: () => void;
+  saveNow: () => void;
+  resolveConflict: () => void;
+  moveTriggers: () => void;
 }>;
 
 /** Words for how the draft stands against what is saved. */
@@ -59,9 +65,10 @@ function savedWords(state: EditorChromeState) {
   if (state.version !== undefined)
     return `Version ${String(state.version)} · read only${state.commit ? ` · ${state.commit.slice(0, 7)}` : ""}`;
   if (state.durability === "memory") return "Unsaved · this window only";
-  if (state.problems > 0 && state.unsaved) return "Not saved · fix issues";
+  if (state.conflict) return "Not saved · changed elsewhere";
+  if (state.saveFailed) return "Not saved · trying again";
   if (state.saving) return "Saving…";
-  if (state.saveFailed || state.conflict || state.unsaved) return "Not saved";
+  if (state.unsaved) return "Not saved";
   return "Saved";
 }
 
@@ -105,6 +112,38 @@ export function editorChrome(
             variant: "outline" as const,
             disabled: state.approvingAccess,
             run: actions.approveAccess,
+          },
+        ]
+      : []),
+    // These stay when the notice about the save is closed.
+    ...(state.conflict && !readOnly
+      ? [
+          {
+            id: "resolve-conflict",
+            label: "Choose version",
+            variant: "outline" as const,
+            run: actions.resolveConflict,
+          },
+        ]
+      : state.saveFailed && !readOnly
+        ? [
+            {
+              id: "save-now",
+              label: "Save now",
+              variant: "outline" as const,
+              disabled: state.saving,
+              run: actions.saveNow,
+            },
+          ]
+        : []),
+    ...(state.olderTriggers
+      ? [
+          {
+            id: "move-triggers",
+            label: `Switch triggers to ${state.olderTriggers.latest}`,
+            variant: "outline" as const,
+            disabled: state.movingTriggers === true,
+            run: actions.moveTriggers,
           },
         ]
       : []),
@@ -221,15 +260,18 @@ export function editorChrome(
         ? "run"
         : "publish-run"
       : "publish";
+  const beside = new Set([
+    primaryId,
+    "approve-access",
+    "resolve-conflict",
+    "save-now",
+    "move-triggers",
+  ]);
   const saved = savedWords(state);
   const problems = problemWords(state);
   return {
-    primary: commands.filter(
-      (command) => command.id === primaryId || command.id === "approve-access",
-    ),
-    menu: commands.filter(
-      (command) => command.id !== primaryId && command.id !== "approve-access",
-    ),
+    primary: commands.filter((command) => beside.has(command.id)),
+    menu: commands.filter((command) => !beside.has(command.id)),
     status: [
       {
         id: "saved",
@@ -249,6 +291,15 @@ export function editorChrome(
               tone: "neutral" as const,
             },
           ]),
+      ...(state.olderTriggers
+        ? [
+            {
+              id: "older-triggers",
+              label: `Triggers run ${state.olderTriggers.running}`,
+              tone: "neutral" as const,
+            },
+          ]
+        : []),
       ...(problems === null
         ? []
         : [

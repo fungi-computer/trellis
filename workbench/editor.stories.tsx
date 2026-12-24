@@ -12,8 +12,22 @@ import { memoryDraftStore, emptyDraft } from "../src/editor/draft-store.js";
 import { rowDraftStore } from "../src/editor/row-draft-store.js";
 import { workflowClient } from "../src/workflow-client.js";
 import { fixtureCatalog, fixtureDraft } from "./editor.fixture.js";
+import { olderVersionFixture } from "./triggers.fixture.js";
 import "@xyflow/react/dist/style.css";
 export default { title: "Trellis" };
+
+const failed = (message: string) => {
+  toast.error(message);
+};
+const offered = (message: string, action: ToastAction) => {
+  const id = toast(message, {
+    duration: action.persistent ? Infinity : undefined,
+    action: { label: action.label, onClick: action.onSelect },
+  });
+  return () => {
+    toast.dismiss(id);
+  };
+};
 export function Editor() {
   const [store] = useState(() =>
     memoryDraftStore(fixtureDraft, fixtureCatalog, {
@@ -71,6 +85,73 @@ export function SavedDraft() {
         <WorkflowEditor store={store} active />
       </ChromeFrame>
     </>
+  );
+}
+
+/** Type into it: every save fails, and the edits stay on screen unsaved. */
+export function SaveFails() {
+  const [store] = useState(() => ({
+    ...savedDraftFixture(),
+    save: () => Promise.reject(new Error("Fixture: the Hub is unreachable")),
+  }));
+  return (
+    <ChromeFrame>
+      <WorkflowEditor store={store} active notify={failed} offer={offered} />
+    </ChromeFrame>
+  );
+}
+
+/** Type into it: another window saved this draft first. */
+export function SavedElsewhere() {
+  const [store] = useState(() => {
+    const own = savedDraftFixture();
+    let other = true;
+    return {
+      ...own,
+      save: async (...[draft, revision]: Parameters<typeof own.save>) => {
+        if (other) {
+          other = false;
+          await own.save(
+            {
+              ...draft,
+              definition: { ...draft.definition, title: "Their title" },
+            },
+            revision,
+          );
+        }
+        return own.save(draft, revision);
+      },
+    };
+  });
+  return (
+    <ChromeFrame>
+      <WorkflowEditor store={store} active notify={failed} offer={offered} />
+    </ChromeFrame>
+  );
+}
+
+/** Version 2 is published while the schedule and the App event still start v1. */
+export function OlderVersionOn() {
+  const [{ store, client }] = useState(() => {
+    const { draft, client, versions } = olderVersionFixture();
+    return {
+      client,
+      store: {
+        ...memoryDraftStore(draft, {}, {}),
+        listVersions: () => Promise.resolve(versions),
+      },
+    };
+  });
+  return (
+    <ChromeFrame>
+      <WorkflowEditor
+        store={store}
+        active
+        test={{ client, workflowId: "storyboard" }}
+        notify={failed}
+        offer={offered}
+      />
+    </ChromeFrame>
   );
 }
 

@@ -10,7 +10,7 @@ function message(input: z.output<typeof askInputSchema>): string {
     return `Stop. Please stop building workflow ${input.workflowId} now: make no more saves or tests to it.`;
   return [
     `Please build a Trellis workflow with me. The draft is workflow ${input.workflowId}, and I am watching its canvas follow your saves.`,
-    "Use only Trellis's own tools: loadWorkflow to read the draft and its revision, saveDraft to change it (send the whole draft with the revision you loaded), and testDraft to try it before I publish. Do not publish it; that stays with me.",
+    "Use only Trellis's own tools: loadWorkflow to read the draft and its revision, saveDraft to change it (send the whole draft with the revision you loaded), and testDraft to try it before I publish. A save that returns issues is stored but cannot run yet: fix them. Do not publish it; that stays with me.",
     "What I want:",
     input.text,
   ].join("\n\n");

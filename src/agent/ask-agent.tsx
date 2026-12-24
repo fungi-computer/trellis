@@ -18,7 +18,7 @@ import { newAskRequestId } from "./ask-request-id.js";
 const capabilityDenied = z.object({ code: z.literal("CAPABILITY_DENIED") });
 /** How often the count of the Agent's saves is read while it builds. */
 const POLL_MS = 2000;
-/** With saves made and none for this long, the Agent is taken to be done. */
+/** With no save for this long the Agent is done, or waits in its chat. */
 const QUIET_MS = 45_000;
 
 /** The one action a toast offers. */
@@ -30,7 +30,12 @@ export type ToastAction = Readonly<{
 }>;
 
 /** The chat an Agent is asked in. */
-export type AskTarget = Readonly<{ agentId: string; sessionId: string }>;
+export type AskTarget = Readonly<{
+  agentId: string;
+  sessionId: string;
+  /** The draft's revision when it was asked: only later saves are this build's. */
+  since?: number;
+}>;
 
 type Chat = Awaited<ReturnType<WorkflowClient["listChats"]>>[number];
 
@@ -40,6 +45,16 @@ function nameOf(
   agents: readonly Readonly<{ agentId: string; name: string }>[],
 ) {
   return agents.find((agent) => agent.agentId === chat.agentId)?.name;
+}
+
+function openChats(
+  openGrove: () => Promise<void>,
+  notify: (message: string) => void,
+) {
+  void openGrove().then(undefined, (cause: unknown) => {
+    console.error("Grove could not be opened", cause);
+    notify("Grove could not be opened. Try again in a moment.");
+  });
 }
 
 /** Chats start with an Agent in Grove, so that is where this points. */
@@ -62,10 +77,7 @@ function NoChats({
             size="sm"
             variant="outline"
             onClick={() => {
-              void openGrove().then(undefined, (cause: unknown) => {
-                console.error("Grove could not be opened", cause);
-                notify("Grove could not be opened. Try again in a moment.");
-              });
+              openChats(openGrove, notify);
             }}
           >
             Open Grove
@@ -129,7 +141,7 @@ export function AskAgent({
   const inFlight = useRef(false);
   const offers = useRef(new Set<() => void>());
   const [saves, setSaves] = useState(0);
-  // True once the Agent has saved and then gone quiet: Stop gives way to Done.
+  // No save for a while: done when it saved before, else it may need an answer.
   const [quiet, setQuiet] = useState(false);
   const lastSave = useRef({ saves: 0, at: 0 });
   // First-run retries reuse the draft saved before messaging was refused.
@@ -191,13 +203,14 @@ export function AskAgent({
             if (!active || head === null) return;
             const made = head.changedSince.filter(
               (change) =>
+                change.revision > (building.since ?? 0) &&
                 change.actor.kind === "agent" &&
                 change.actor.agentId === building.agentId,
             ).length;
             setSaves(made);
             if (made !== lastSave.current.saves)
               lastSave.current = { saves: made, at: Date.now() };
-            setQuiet(made > 0 && Date.now() - lastSave.current.at >= QUIET_MS);
+            setQuiet(Date.now() - lastSave.current.at >= QUIET_MS);
           },
           (cause: unknown) => {
             console.error("The draft's saves could not be read", cause);
@@ -226,7 +239,8 @@ export function AskAgent({
     const ask = () =>
       client.askAgent({
         ...request,
-        ...target,
+        agentId: target.agentId,
+        sessionId: target.sessionId,
         workflowId: draftId,
         requestId,
       });
@@ -311,7 +325,12 @@ export function AskAgent({
       if (draftId === undefined)
         throw new Error("There is no draft to build into.");
       if (workflowId === null) preparedDraftId.current = draftId;
-      const target = { agentId: chat.agentId, sessionId: chat.sessionId };
+      const head = await client.draftHead(draftId);
+      const target = {
+        agentId: chat.agentId,
+        sessionId: chat.sessionId,
+        since: head?.revision ?? 0,
+      };
       const requestId = retryRequestId ?? newAskRequestId();
       const reason = refusal(await send(target, draftId, "build", requestId));
       if (reason !== null) {
@@ -390,8 +409,16 @@ export function AskAgent({
           who={who ?? "The Agent"}
           saves={saves}
           quiet={quiet}
+          onOpenChat={
+            openGrove
+              ? () => {
+                  openChats(openGrove, notify);
+                }
+              : undefined
+          }
           onEnd={() => {
-            if (quiet && workflowId !== null) onBuilding(null, workflowId);
+            if (quiet && saves > 0 && workflowId !== null)
+              onBuilding(null, workflowId);
             else void stop();
           }}
         />

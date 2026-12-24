@@ -151,6 +151,7 @@ export function WorkflowView({ app }: { app: AppRoot | null }) {
               permissions={app.ui}
               openRequest={openRequest}
               statusApp={app}
+              appWindow={app.window}
             />
           ) : (
             <div

@@ -270,6 +270,9 @@ export function RunWorkflow({
                     expectedRevision: target.revision,
                     allowWrites: allowWrites.current,
                   });
+            // Answered: the next press is a new run. The id is kept only when
+            // the answer was lost, so trying again cannot start a second one.
+            request.current = null;
             if ("kind" in result && result.kind === "draft_conflict") {
               setStartError(
                 new Error(

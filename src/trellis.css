@@ -289,6 +289,12 @@ body,
   color: inherit;
   cursor: pointer;
 }
+/* A finger gets the whole target; the name's text and row stay as they are. */
+@media (pointer: coarse) {
+  .wf-home-name {
+    min-height: var(--caps-touch-target);
+  }
+}
 .wf-home-name:hover,
 .wf-home-name:focus-visible {
   text-decoration: underline;
@@ -379,6 +385,10 @@ body,
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+.wf-first-run[hidden],
+.wf-editor[hidden] {
+  display: none;
 }
 /* The first canvas is the canvas alone: no minimap of nothing, no inspector yet. */
 .wf-first-run .react-flow__minimap,
