@@ -19,6 +19,9 @@ type Fact = {
   alert?: boolean;
 };
 
+const sentence = (words: string) =>
+  `${words.slice(0, 1).toUpperCase()}${words.slice(1)}`;
+
 /** The owner row is already decoded; this module owns words, never scheduling. */
 export function presentSchedule(
   subject: ScheduleSubject,
@@ -32,9 +35,11 @@ export function presentSchedule(
   const title = subject.row.schedule.prompt;
   const repeats = record.cron
     ? cadenceWords(record.cron.expression)
-    : loop
-      ? "When the Agent decides"
-      : "Once";
+    : loop?.mode === "fixed_interval" && loop.reason
+      ? sentence(loop.reason)
+      : loop
+        ? "When the Agent decides"
+        : "Once";
   const zone =
     record.cron && record.cron.timeZone !== viewerZone
       ? record.cron.timeZone.replaceAll("_", " ")
