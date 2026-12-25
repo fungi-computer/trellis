@@ -5,6 +5,7 @@ import type {
 } from "@fungi.computer/workflows-wire";
 import { nextRuns, runWords } from "./schedule.js";
 import type { TriggerControl, TriggerRow } from "./triggers.js";
+import type { WebhookSender } from "./webhook-control.js";
 
 export type Triggers = NonNullable<WorkflowDefinition["triggers"]>;
 export type Trigger = Triggers[number];
@@ -16,10 +17,6 @@ export type SwitchState =
   | Readonly<{ kind: "on" }>
   | Readonly<{ kind: "partly"; notOn: readonly string[] }>;
 
-/** A webhook cannot be armed here, so the switch never touches it. */
-const armable = (triggers: readonly Trigger[]) =>
-  triggers.filter((trigger) => trigger.on !== "webhook");
-
 export const triggerName = (trigger: Pick<Trigger, "id" | "title">) =>
   trigger.title ?? trigger.id;
 
@@ -30,17 +27,16 @@ const activeIds = (rows: readonly TriggerRow[]) =>
       .map((row) => row.triggerId),
   );
 
-/** One switch for every armable trigger: on when all are armed, partly on when some are. */
+/** One switch for every trigger: on when all are armed, partly on when some are. */
 export function switchState(
   triggers: readonly Trigger[],
   rows: readonly TriggerRow[],
 ): SwitchState {
-  const all = armable(triggers);
-  if (all.length === 0) return { kind: "unavailable" };
+  if (triggers.length === 0) return { kind: "unavailable" };
   const active = activeIds(rows);
-  const notOn = all.filter((trigger) => !active.has(trigger.id));
+  const notOn = triggers.filter((trigger) => !active.has(trigger.id));
   if (notOn.length === 0) return { kind: "on" };
-  if (notOn.length === all.length) return { kind: "off" };
+  if (notOn.length === triggers.length) return { kind: "off" };
   return { kind: "partly", notOn: notOn.map(triggerName) };
 }
 
@@ -86,7 +82,7 @@ async function applyEach<Item extends Pick<Trigger, "id" | "title">>(
 }
 
 /**
- * Arm every armable trigger that is not already on, one at a time. A refusal
+ * Arm every trigger that is not already on, one at a time. A refusal
  * or an error on one never stops the others: the caller reads the new state
  * and names what failed.
  */
@@ -95,12 +91,21 @@ export function switchOn(
   triggers: readonly Trigger[],
   rows: readonly TriggerRow[],
   bindings: Parameters<TriggerControl["arm"]>[1],
-  delivery?: RunDelivery,
+  options: Readonly<{
+    delivery?: RunDelivery | undefined;
+    sender?: WebhookSender;
+  }> = {},
 ) {
   const active = activeIds(rows);
   return applyEach(
-    armable(triggers).filter((trigger) => !active.has(trigger.id)),
-    (trigger) => control.arm(trigger.id, bindings, delivery),
+    triggers.filter((trigger) => !active.has(trigger.id)),
+    (trigger) =>
+      control.arm(
+        trigger.id,
+        bindings,
+        options.delivery,
+        trigger.on === "webhook" ? options.sender : undefined,
+      ),
     "It could not be turned on.",
   );
 }
@@ -150,7 +155,12 @@ export async function moveToPublished(
                 kind: "refused",
                 reason: `Choose which ${unchosen} to use on the Start step, then switch it on.`,
               };
-            const armed = await control.arm(trigger.id, bindings, row.delivery);
+            const armed = await control.arm(
+              trigger.id,
+              bindings,
+              row.delivery,
+              row.webhook?.verifier,
+            );
             // The same person's registration is replaced in place.
             if (
               armed.kind === "refused" ||
@@ -176,7 +186,7 @@ export async function switchOff(
   const declared = rows.filter((row) => row.retired !== true);
   const present = new Set(declared.map((row) => row.triggerId));
   const off = await applyEach(
-    armable(triggers).filter((trigger) => present.has(trigger.id)),
+    triggers.filter((trigger) => present.has(trigger.id)),
     (trigger) => control.disarm(trigger.id),
     "It could not be turned off.",
   );

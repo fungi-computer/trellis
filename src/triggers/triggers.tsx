@@ -13,7 +13,13 @@ import {
 } from "./workflow-switch.js";
 import { sectionHeading } from "./section-heading.js";
 import { TriggerSettings } from "./trigger-settings.js";
-import { useEffect, useRef, useState } from "react";
+import {
+  createWebhookControl,
+  type WebhookSender,
+  type WebhookState,
+} from "./webhook-control.js";
+import { WebhookDetails, WebhookSenderField } from "./webhook-details.js";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { DataList, DataRow } from "@fungi.computer/caps/components/data-list";
 import { Field, FieldSet } from "@fungi.computer/caps/components/field";
 import { Select } from "@fungi.computer/caps/components/select";
@@ -38,6 +44,7 @@ export type TriggerRow = {
   triggerId: string;
   state: "active" | "paused" | "cancelled" | "finished";
   lastError: string | null;
+  webhook?: WebhookState;
   /** The host's own identity of this registration. */
   registrationId?: string;
   /** The published commit it starts, and what it was switched on with. */
@@ -54,6 +61,7 @@ export type TriggerControl = {
     triggerId: string,
     bindings: WorkflowTriggerTarget["bindings"],
     delivery?: RunDelivery,
+    sender?: WebhookSender,
   ): Promise<
     | { kind: "armed"; registrationId?: string }
     | { kind: "refused"; reason: string }
@@ -65,6 +73,10 @@ export type TriggerControl = {
   ): Promise<
     { kind: "disarmed" | "not_found" } | { kind: "refused"; reason: string }
   >;
+  /** Makes a webhook's new signing key; the next `list` shows it once. */
+  rotate(
+    triggerId: string,
+  ): Promise<{ kind: "rotated" } | { kind: "refused"; reason: string }>;
 };
 
 /**
@@ -76,9 +88,10 @@ export function createTriggerControl(
   definition: WorkflowDefinition,
   publication: Omit<WorkflowTriggerTarget, "triggerId" | "bindings">,
 ): TriggerControl {
-  type Registration = { on: "schedule" | "event"; id: string };
+  type Registration = { on: "schedule" | "event" | "webhook"; id: string };
   let controls = new Map<string, Registration>();
   let registrations = new Map<string, Registration>();
+  const webhooks = createWebhookControl(client);
   const declared = new Map(
     (definition.triggers ?? []).map((trigger) => [trigger.id, trigger.on]),
   );
@@ -87,10 +100,16 @@ export function createTriggerControl(
       // A failed refresh must not leave previously read control IDs usable.
       controls.clear();
       registrations.clear();
-      const [schedules, events] = await Promise.all([
+      const [schedules, events, hooks] = await Promise.all([
         // One native maximum-sized page is a work budget, not a retention cap.
         client.listTriggers({ limit: 100 }),
         client.eventTriggers(),
+        webhooks.list().catch((cause: unknown) => {
+          // Only managers may read webhooks; others still see the rest.
+          if ([...declared.values()].includes("webhook")) throw cause;
+          console.error("Webhooks could not be read", cause);
+          return [];
+        }),
       ]);
       if ("error" in schedules) throw new Error(schedules.error);
       if ("error" in events) throw new Error(events.error);
@@ -112,6 +131,17 @@ export function createTriggerControl(
           on: "event" as const,
           id: row.eventTriggerId,
         })),
+        ...hooks.map(({ binding, webhook }) => ({
+          ...binding,
+          on: "webhook" as const,
+          id: binding.bindingId,
+          state: "active" as const,
+          lastError:
+            binding.lastDelivery?.status === "refused"
+              ? binding.lastDelivery.reason
+              : null,
+          webhook,
+        })),
       ].filter((row) => row.workflowId === publication.workflowId);
       for (const row of found) {
         const shown: TriggerRow = {
@@ -123,6 +153,7 @@ export function createTriggerControl(
           bindings: row.bindings,
           delivery: row.delivery,
         };
+        if ("webhook" in row) shown.webhook = row.webhook;
         const registration = { on: row.on, id: row.id };
         if (declared.get(row.triggerId) === row.on) {
           if (next.has(row.triggerId))
@@ -140,12 +171,13 @@ export function createTriggerControl(
       registrations = known;
       return rows;
     },
-    async arm(triggerId, bindings, delivery) {
+    async arm(triggerId, bindings, delivery, sender = "standard-webhooks") {
       const on = declared.get(triggerId);
-      if (on !== "schedule" && on !== "event")
-        throw new Error("Choose a published schedule or App event.");
+      if (on !== "schedule" && on !== "event" && on !== "webhook")
+        throw new Error("Choose a published trigger.");
       const base = { ...publication, triggerId, bindings };
       const target = delivery === undefined ? base : { ...base, delivery };
+      if (on === "webhook") return webhooks.arm(target, sender);
       const reply =
         on === "schedule"
           ? await client.arm(target)
@@ -168,6 +200,7 @@ export function createTriggerControl(
         throw new Error(
           "Trigger state changed. Retry to read its current state.",
         );
+      if (control.on === "webhook") return webhooks.revoke(control.id);
       const reply =
         control.on === "schedule"
           ? await client.disarm(control.id)
@@ -175,7 +208,25 @@ export function createTriggerControl(
       if ("error" in reply) throw new Error(reply.error);
       return reply;
     },
+    async rotate(triggerId) {
+      const control = controls.get(triggerId);
+      if (control?.on !== "webhook")
+        throw new Error(
+          "Trigger state changed. Retry to read its current state.",
+        );
+      return webhooks.rotate(control.id);
+    },
   };
+}
+
+/** A key is read once; keep the one on screen until the next one or a reload. */
+function keepSecret(row: TriggerRow, previous: readonly TriggerRow[]) {
+  const shown = previous.find(
+    (item) => item.registrationId === row.registrationId,
+  )?.webhook?.secret;
+  return row.webhook && !row.webhook.secret && shown !== undefined
+    ? { ...row, webhook: { ...row.webhook, secret: shown } }
+    : row;
 }
 
 /** The one On switch for a workflow, what starts it, and the draft's triggers to change. */
@@ -217,6 +268,7 @@ export function Triggers({
   >([]);
   const [chatsUnavailable, setChatsUnavailable] = useState(false);
   const [reportTo, setReportTo] = useState("");
+  const [sender, setSender] = useState<WebhookSender>("standard-webhooks");
   const [pending, setPending] = useState(false);
   const [ahead, setAhead] = useState(false);
   const [now, setNow] = useState(Date.now);
@@ -363,7 +415,10 @@ export function Triggers({
     setFailures([]);
     try {
       const missed = on
-        ? await switchOn(triggerControl, triggers, armed, appBindings, delivery)
+        ? await switchOn(triggerControl, triggers, armed, appBindings, {
+            delivery,
+            sender,
+          })
         : await switchOff(triggerControl, triggers, armed);
       const rows = await triggerControl.list();
       if (current !== generation.current) return;
@@ -377,6 +432,30 @@ export function Triggers({
         setError(
           "Trigger could not be updated. Retry to read its current state.",
         );
+    } finally {
+      if (current === generation.current) setPending(false);
+    }
+  }
+  /** Change one webhook, or only read its deliveries; a shown key stays shown. */
+  async function changeWebhook(
+    act?: (
+      control: TriggerControl,
+    ) => Promise<{ kind: string; reason?: string }>,
+  ) {
+    if (!triggerControl || pending) return;
+    const current = generation.current;
+    setPending(true);
+    try {
+      const result = await act?.(triggerControl);
+      const rows = await triggerControl.list();
+      if (current !== generation.current) return;
+      setArmed((previous) => rows.map((row) => keepSecret(row, previous)));
+      if (result?.kind === "refused")
+        notify(result.reason ?? "The webhook could not be changed.");
+    } catch (cause) {
+      console.error("The webhook could not be read or changed", cause);
+      if (current === generation.current)
+        notify("Trellis could not reach the webhook service. Try again.");
     } finally {
       if (current === generation.current) setPending(false);
     }
@@ -431,8 +510,8 @@ export function Triggers({
         <>
           <p>Manual · Run this workflow by hand.</p>
           <p role="status" className="text-sm text-(--stipe-fg-muted)">
-            Publish this draft to run manually or switch on schedules and App
-            events.
+            Publish this draft to run manually or switch on what starts it by
+            itself.
           </p>
           {settings}
         </>
@@ -470,7 +549,7 @@ export function Triggers({
                     : state.kind === "partly"
                       ? `${state.notOn.join(", ")} ${state.notOn.length === 1 ? "is" : "are"} off. Check the trigger below, choose an available App installation, then switch on again.`
                       : state.kind === "unavailable"
-                        ? "Add a schedule or an App event below to switch this workflow on."
+                        ? "Add a schedule, an App event or a webhook below to switch this workflow on."
                         : "Nothing starts this workflow by itself. You can still run it by hand."}
                 </p>
                 {older?.older ? (
@@ -584,6 +663,15 @@ export function Triggers({
               </Select>
             </Field>
           ) : null}
+          {triggers.some(
+            (trigger) => trigger.on === "webhook" && !onIds.has(trigger.id),
+          ) ? (
+            <WebhookSenderField
+              value={sender}
+              disabled={pending}
+              onChange={setSender}
+            />
+          ) : null}
           <FieldSet className={sectionHeading} legend="Starts when">
             <div>
               <DataList className="@container">
@@ -600,38 +688,52 @@ export function Triggers({
                       ? `Schedule · ${scheduleSummary(trigger.cron)}`
                       : trigger.on === "event"
                         ? `App event · ${appName(trigger)} · ${eventLabel(trigger.event)}`
-                        : "Webhook · unavailable";
+                        : "Webhook · signed requests from outside";
                   return (
-                    <DataRow
-                      key={trigger.id}
-                      data-trigger-id={trigger.id}
-                      className="wf-trigger-row"
-                    >
-                      <span className="wf-trigger-copy">
-                        <strong>{triggerName(trigger)}</strong>
-                        <span className="wf-muted" title={summary}>
-                          {summary}
+                    <Fragment key={trigger.id}>
+                      <DataRow
+                        data-trigger-id={trigger.id}
+                        className="wf-trigger-row"
+                      >
+                        <span className="wf-trigger-copy">
+                          <strong>{triggerName(trigger)}</strong>
+                          <span className="wf-muted" title={summary}>
+                            {summary}
+                          </span>
                         </span>
-                      </span>
-                      <Status
-                        label={
-                          trigger.on === "webhook"
-                            ? "Unavailable"
-                            : row?.state === "paused"
+                        <Status
+                          label={
+                            row?.state === "paused"
                               ? "Paused"
                               : row?.state === "active"
                                 ? "On"
                                 : "Off"
-                        }
-                        tone={
-                          row?.state === "paused"
-                            ? "error"
-                            : row?.state === "active"
-                              ? "success"
-                              : "neutral"
-                        }
-                      />
-                    </DataRow>
+                          }
+                          tone={
+                            row?.state === "paused"
+                              ? "error"
+                              : row?.state === "active"
+                                ? "success"
+                                : "neutral"
+                          }
+                        />
+                      </DataRow>
+                      {row?.webhook ? (
+                        <WebhookDetails
+                          name={triggerName(trigger)}
+                          webhook={row.webhook}
+                          disabled={pending}
+                          onNewKey={() => {
+                            void changeWebhook((control) =>
+                              control.rotate(trigger.id),
+                            );
+                          }}
+                          onRefresh={() => {
+                            void changeWebhook();
+                          }}
+                        />
+                      ) : null}
+                    </Fragment>
                   );
                 })}
               </DataList>

@@ -3,8 +3,7 @@ import { AppError, type AppRoot } from "@fungi.computer/agar";
 import { connectApp } from "@fungi.computer/agar-browser";
 import { useAppContext } from "@fungi.computer/agar/react";
 import { type AppMountState } from "@fungi.computer/agar-browser/react";
-import { Loader } from "@fungi.computer/caps/components/loader";
-import { Sigil } from "@fungi.computer/sigils";
+import { WorkflowsHomeLoading } from "./workflows/home-loading.js";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ChromeProvider } from "@fungi.computer/agar/react";
 import { WorkflowWorkspace } from "./workspace.js";
@@ -154,14 +153,7 @@ export function WorkflowView({ app }: { app: AppRoot | null }) {
               appWindow={app.window}
             />
           ) : (
-            <div
-              role="status"
-              className="fixed inset-0 flex flex-col items-center justify-center gap-3 text-sm text-(--stipe-fg-muted)"
-            >
-              <Sigil name="trellis" size={32} />
-              <Loader decorative size="sm" />
-              <span>Opening Trellis…</span>
-            </div>
+            <WorkflowsHomeLoading message="Opening Trellis…" />
           )}
         </div>
       </ChromeProvider>

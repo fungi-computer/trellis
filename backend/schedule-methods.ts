@@ -1,4 +1,6 @@
 import {
+  webhookControlInputSchema,
+  webhookControlReplySchema,
   triggerTargetSchema,
   scheduleArmReplySchema,
   schedulePauseInputSchema,
@@ -15,6 +17,7 @@ import {
   eventTriggersReplySchema,
   type WorkflowTriggerTarget,
 } from "@fungi.computer/workflows-wire";
+import * as z from "zod";
 import { defineAppMethod } from "@fungi.computer/agar/backend-definition";
 import { createWorkflowLibrary } from "./library.js";
 import { readWorkflowCatalog } from "./catalog.js";
@@ -48,6 +51,34 @@ const unavailablePublication = {
 };
 
 export const scheduleMethods = {
+  webhookControl: defineAppMethod({
+    description:
+      "Manage this installation's signed published Workflow webhooks as its owner or admin. New signing keys are revealed once.",
+    effect: "write",
+    label: "Manage a workflow webhook",
+    requires: ["workflow.run", "workflow.arm"],
+    input: z.union([
+      webhookControlInputSchema.options[0].extend({
+        target: triggerTargetSchema,
+      }),
+      ...webhookControlInputSchema.options.slice(1),
+    ]),
+    output: webhookControlReplySchema,
+    handler: async (input, context: WorkflowMethodContext) => {
+      let command;
+      if (input.operation === "create") {
+        const stored = publication(context, input.target);
+        if (stored === null) return unavailablePublication;
+        command = {
+          ...input,
+          target: { ...input.target, digest: stored.digest },
+        };
+      } else command = input;
+      return webhookControlReplySchema.parse(
+        await granted(context).webhookControl(command),
+      );
+    },
+  }),
   arm: defineAppMethod({
     description:
       "Arm a published Workflow schedule as you on the pinned Computer. An optional delivery chat receives every run's ending.",

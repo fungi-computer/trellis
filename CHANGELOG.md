@@ -1,5 +1,37 @@
 # @fungi.computer/trellis
 
+## 0.42.0
+
+### Minor Changes
+
+- Changes since 0.41.11:
+
+  - fix(workflows): keep a team's alarm free of webhook setup
+  - fix(workflows): let webhooks take turns and alert when one falls behind
+  - fix(trellis): keep one page outline until the workflows show
+  - fix(trellis): say why a webhook change was refused
+  - perf(trellis): write the published replies in Zod
+  - feat(trellis): receive signed workflow webhooks
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.5.1
+  - @fungi.computer/agar@0.51.0
+  - @fungi.computer/braid@0.10.0
+  - @fungi.computer/maosaico@0.3.6
+  - @fungi.computer/puffball@0.28.0
+  - @fungi.computer/watchdog@0.5.0
+  - @fungi.computer/workflows-wire@0.8.0
+  - @fungi.computer/shiitake-extensions@0.18.1
+  - @fungi.computer/caps@0.27.9
+
 ## 0.41.11
 
 ### Patch Changes

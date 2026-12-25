@@ -7,7 +7,7 @@ import { useState } from "react";
 import { RunWorkflow } from "../src/runs/run-workflow.js";
 import { Triggers } from "../src/triggers/triggers.js";
 import { TriggerFields } from "../src/editor/trigger-fields.js";
-import { triggerUiFixture } from "./triggers.fixture.js";
+import { triggerUiFixture, webhookUiFixture } from "./triggers.fixture.js";
 import "../src/editor/editor.css";
 export default { title: "Workflow inputs and triggers" };
 export function Run() {
@@ -47,6 +47,22 @@ export function Published() {
     </>
   );
 }
+function Webhook({ on }: { on: boolean }) {
+  const [fixture] = useState(() => webhookUiFixture(on));
+  return (
+    <>
+      <Toaster />
+      <p role="note">Local UI fixture · no request arrives.</p>
+      <Triggers
+        client={fixture.client}
+        workflowId="storyboard"
+        control={fixture.control}
+      />
+    </>
+  );
+}
+export const WebhookOff = () => <Webhook on={false} />;
+export const WebhookOn = () => <Webhook on />;
 export function Authoring() {
   const [fixture] = useState(triggerUiFixture);
   const [definition, setDefinition] = useState(fixture.draft.definition);

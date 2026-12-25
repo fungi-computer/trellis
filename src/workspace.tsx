@@ -48,10 +48,8 @@ import { NewWorkflow } from "./new-workflow.js";
 import type { WorkflowFilter } from "./workflows/workflow-rows.js";
 import { Schedules } from "./schedules/schedules.js";
 import { FirstRun, type StartKind } from "./first-run.js";
-import {
-  WorkflowsHome,
-  WorkflowsHomeLoading,
-} from "./workflows/workflows-home.js";
+import { WorkflowsHome } from "./workflows/workflows-home.js";
+import { WorkflowsHomeLoading } from "./workflows/home-loading.js";
 import { useWorkflowRows } from "./workflows/use-workflow-rows.js";
 import type { WorkflowClient } from "./workflow-client.js";
 import type { AppOpenRequest } from "@fungi.computer/agar";
@@ -585,6 +583,9 @@ export function WorkflowWorkspace({
         }
       : chrome,
   );
+  const libraryWait = library
+    ? "Finding your workflows…"
+    : "Opening your workflows…";
   return (
     <RunNoticeContext.Provider value={notifyRunFailure}>
       <Toaster id={actionToaster} />
@@ -642,8 +643,8 @@ export function WorkflowWorkspace({
       !libraryError &&
       !Array.isArray(library) ? (
         <WorkflowsHomeLoading
+          message={libraryWait}
           slow={slow && !library}
-          finding={library !== null}
           onRetry={refreshLibrary}
         />
       ) : null}
@@ -791,13 +792,7 @@ export function WorkflowWorkspace({
       !needsGit &&
       !libraryError &&
       !Array.isArray(library) ? (
-        <main className="wf-page wf-invitation">
-          <LoadingState
-            message={
-              library ? "Finding your workflows…" : "Opening your workflows…"
-            }
-          />
-        </main>
+        <WorkflowsHomeLoading message={libraryWait} />
       ) : null}
       {scope.kind === "all-runs" && Array.isArray(library) && !needsGit ? (
         <Runs

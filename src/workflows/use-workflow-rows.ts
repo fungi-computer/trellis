@@ -8,6 +8,7 @@ import {
   switchOn,
   failureWords,
 } from "../triggers/workflow-switch.js";
+import { listWebhooks } from "../triggers/webhook-control.js";
 import type { WorkflowClient } from "../workflow-client.js";
 import {
   homeRow,
@@ -55,6 +56,7 @@ export function useWorkflowRows(
   const [readingFacts, setReadingFacts] = useState(true);
   /** A read that failed names itself; the table keeps what it already knows. */
   const [failure, setFailure] = useState<string | null>(null);
+  const [webhooksUnread, setWebhooksUnread] = useState(false);
   const latest = useMemo(() => [...latestRuns(runs).values()], [runs]);
   const { runs: statuses } = useRunSummaries(client, latest);
   // The published commit identifies a definition, so one is read once.
@@ -72,9 +74,15 @@ export function useWorkflowRows(
       client.listTriggers({ limit: 100 }),
       client.eventTriggers(),
       client.listRuns(),
+      listWebhooks(client).catch((cause: unknown) => {
+        // Only managers may read webhooks; others still see the rest.
+        console.error("The Workflows table could not read webhooks", cause);
+        return null;
+      }),
     ]).then(
-      ([schedules, events, listed]) => {
+      ([schedules, events, listed, webhooks]) => {
         if (!active) return;
+        setWebhooksUnread(webhooks === null);
         if ("error" in schedules || "error" in events) {
           setFailure("Which workflows are on could not be read.");
         } else {
@@ -95,6 +103,18 @@ export function useWorkflowRows(
                 triggerId: row.triggerId,
                 state: row.state,
                 lastError: row.lastError,
+                commit: row.commit,
+              },
+            })),
+            ...(webhooks ?? []).map((row) => ({
+              workflowId: row.workflowId,
+              row: {
+                triggerId: row.triggerId,
+                state: "active" as const,
+                lastError:
+                  row.lastDelivery?.status === "refused"
+                    ? row.lastDelivery.reason
+                    : null,
                 commit: row.commit,
               },
             })),
@@ -185,6 +205,20 @@ export function useWorkflowRows(
         const armed = await control.list();
         let missed;
         if (on) {
+          if (
+            triggers.some(
+              (trigger) =>
+                trigger.on === "webhook" &&
+                !armed.some(
+                  (row) =>
+                    row.triggerId === trigger.id && row.state === "active",
+                ),
+            )
+          )
+            return {
+              kind: "needs-setup",
+              message: `Select Start in ${entry.title} to switch its webhook on: the signing key is shown there, once.`,
+            };
           const catalog = Object.keys(doc.definition.apps).length
             ? await client.catalog()
             : { apps: [] };
@@ -224,5 +258,18 @@ export function useWorkflowRows(
       entry.published !== null &&
       !facts.has(`${entry.workflowId}@${entry.published.commit}`),
   );
-  return { rows, failure, setOn, readingFacts, incompleteFacts };
+  const webhookFailure =
+    webhooksUnread &&
+    [...facts.values()].some((fact) =>
+      fact.triggers.some((trigger) => trigger.on === "webhook"),
+    )
+      ? "Which webhooks are on could not be read. Only a Team owner or admin can see them."
+      : null;
+  return {
+    rows,
+    failure: failure ?? webhookFailure,
+    setOn,
+    readingFacts,
+    incompleteFacts,
+  };
 }

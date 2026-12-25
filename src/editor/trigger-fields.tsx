@@ -86,7 +86,7 @@ export function TriggerFields({
       triggers: triggers.map((trigger) => (trigger.id === id ? next : trigger)),
     });
   }
-  function add(kind: "schedule" | "event") {
+  function add(kind: "schedule" | "event" | "webhook") {
     const chosen = events.at(0);
     if (triggers.length >= 8 || (kind === "event" && !chosen)) return;
     const suffix = triggers.filter((trigger) => trigger.on === kind).length + 1;
@@ -101,6 +101,13 @@ export function TriggerFields({
           expression: "0 9 * * *",
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         },
+        input: {},
+      };
+    else if (kind === "webhook")
+      trigger = {
+        id,
+        on: "webhook",
+        title: `Webhook ${String(suffix)}`,
         input: {},
       };
     else {
@@ -277,7 +284,10 @@ export function TriggerFields({
                     </Select>
                   </Field>
                 ) : (
-                  <p>Webhook triggers are not available yet.</p>
+                  <p>
+                    Publish this workflow, then switch it on in Triggers to
+                    create its signed webhook endpoint.
+                  </p>
                 )}
                 {trigger.on === "event" ? (
                   <FilterFields
@@ -342,6 +352,17 @@ export function TriggerFields({
           }}
         >
           Add App event
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={triggers.length >= 8}
+          onClick={() => {
+            add("webhook");
+          }}
+        >
+          Add webhook
         </Button>
       </div>
       {!events.length ? (

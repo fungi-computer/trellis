@@ -259,6 +259,14 @@ export function workflowClient(
      */
     catalog: (appIds: readonly string[] = []) =>
       reading("catalog", () => catalogRaw(appIds)),
+    /** Decode without retaining a malformed one-time secret in a thrown parse error. */
+    async webhookControl(input: S.Json) {
+      const raw = await transport.call("webhookControl", JSON.stringify(input));
+      const parsed = triggers.webhookControlReplySchema.safeParse(raw);
+      if (!parsed.success)
+        throw new Error("Webhook control returned an invalid reply.");
+      return parsed.data;
+    },
     arm: (target: triggers.WorkflowTriggerTarget) =>
       call(
         "arm",

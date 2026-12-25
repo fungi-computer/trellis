@@ -325,34 +325,3 @@ export function WorkflowsHome({
     </main>
   );
 }
-
-/** Shown while the library is still arriving; a slow read offers Retry. */
-export function WorkflowsHomeLoading({
-  slow,
-  finding,
-  onRetry,
-}: {
-  slow: boolean;
-  /** The library exists but its index is being rebuilt. */
-  finding: boolean;
-  onRetry: () => void;
-}) {
-  return (
-    <main className="wf-page wf-invitation">
-      <LoadingState
-        message={
-          slow
-            ? "Loading is taking longer than usual."
-            : finding
-              ? "Finding your workflows…"
-              : "Opening your workflows…"
-        }
-      />
-      {slow ? (
-        <Button variant="ghost" onClick={onRetry}>
-          Retry
-        </Button>
-      ) : null}
-    </main>
-  );
-}

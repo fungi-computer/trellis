@@ -259,6 +259,12 @@ function RunDetail({
               {versionRelativeTime(new Date(item.startedAt).toISOString())}
             </time>
           </span>
+          {"webhookDelivery" in item && item.webhookDelivery ? (
+            <p>
+              Webhook delivery <code>{item.webhookDelivery.deliveryId}</code> ·
+              Event <code>{item.webhookDelivery.eventId}</code>
+            </p>
+          ) : null}
           {onAsk ? (
             <Button size="sm" variant="outline" onClick={onAsk}>
               Ask an Agent to change it

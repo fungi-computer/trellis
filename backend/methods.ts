@@ -37,6 +37,14 @@ import {
 import { workflowIdSchema } from "@fungi.computer/braid";
 
 const identity = z.string().min(1).max(256);
+/** The published form of Braid's `reviewAnswerSchema`, which decodes the answer. */
+const reviewAnswerInput = z.union([
+  z.looseObject({ approved: z.boolean() }),
+  z.looseObject({
+    choice: identity,
+    note: z.string().max(1000).optional(),
+  }),
+]);
 export type WorkflowMethodContext = Readonly<{
   indexes?: WorkflowIndexes;
   env: Readonly<{
@@ -68,6 +76,11 @@ export type WorkflowMethodContext = Readonly<{
     }>;
     BACKGROUND?: BackgroundBinding;
     WORKFLOWS?: Readonly<{
+      webhookControl(
+        input: z.output<
+          typeof import("@fungi.computer/workflows-wire").webhookControlInputSchema
+        >,
+      ): Promise<typeof Schema.Json.Type>;
       armEventTrigger(
         input: WorkflowTriggerArmTarget,
       ): Promise<typeof Schema.Json.Type>;
@@ -229,9 +242,7 @@ export const appBackend = defineAppBackend<WorkflowMethodContext>({
         runId: identity,
         nodeId: identity,
         iteration: identity,
-        answer: z.fromJSONSchema(
-          Schema.toJsonSchemaDocument(reviewAnswerSchema).schema,
-        ),
+        answer: reviewAnswerInput,
       }),
       output: answerReviewReply,
       handler: async (input, context, caller) => {

@@ -254,6 +254,31 @@ body,
   height: 2rem;
   min-height: 2rem;
 }
+/* The wait for the list: its toolbar, then rows as tall as the table's. */
+.wf-home-loading > .wf-home-loading-toolbar {
+  display: block;
+  width: min(16rem, 60%);
+  height: 1.5rem;
+  margin-block: var(--spacing-xs) var(--spacing-sm);
+}
+.wf-home-loading-row {
+  display: flex;
+  align-items: center;
+  height: 2rem;
+  border-block-end: 1px solid color-mix(in oklab, currentColor 12%, transparent);
+}
+.wf-home-loading-row > .skeleton {
+  width: 40%;
+  height: 0.875rem;
+}
+.wf-home-loading-row:nth-child(odd) > .skeleton {
+  width: 55%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wf-home-loading .skeleton {
+    animation: none;
+  }
+}
 .wf-home-table {
   width: 100%;
   border-collapse: collapse;

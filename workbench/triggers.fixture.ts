@@ -1,10 +1,14 @@
 import * as z from "zod";
 import { emptyDraft, type Draft } from "../src/editor/draft-store.js";
 import { workflowClient } from "../src/workflow-client.js";
-import type { TriggerControl } from "../src/triggers/triggers.js";
+import type { TriggerControl, TriggerRow } from "../src/triggers/triggers.js";
+import type { WebhookState } from "../src/triggers/webhook-control.js";
 
 /** Local method-boundary fake. No run executes and no trigger is durably armed. */
-export function triggerUiFixture(input?: Draft["definition"]["input"]) {
+export function triggerUiFixture(
+  input?: Draft["definition"]["input"],
+  triggers?: Draft["definition"]["triggers"],
+) {
   const base = emptyDraft();
   const draft: Draft = {
     ...base,
@@ -42,32 +46,34 @@ export function triggerUiFixture(input?: Draft["definition"]["input"]) {
         required: ["beats"],
         additionalProperties: false,
       },
-      triggers: input
-        ? []
-        : [
-            {
-              id: "daily",
-              on: "schedule",
-              title: "Morning storyboard",
-              cron: { expression: "0 9 * * 1-5", timeZone: "Europe/London" },
-              input: {
-                beats: { literal: ["A pond at sunrise"] },
-                aspect: { literal: "16:9" },
+      triggers:
+        triggers ??
+        (input
+          ? []
+          : [
+              {
+                id: "daily",
+                on: "schedule",
+                title: "Morning storyboard",
+                cron: { expression: "0 9 * * 1-5", timeZone: "Europe/London" },
+                input: {
+                  beats: { literal: ["A pond at sunrise"] },
+                  aspect: { literal: "16:9" },
+                },
               },
-            },
-            {
-              id: "change",
-              on: "event",
-              title: "New Change",
-              app: "bonsai",
-              event: "change.opened",
-              eventDigest: "change-v1",
-              input: {
-                beats: { literal: ["A pond at sunrise"] },
-                aspect: { literal: "16:9" },
+              {
+                id: "change",
+                on: "event",
+                title: "New Change",
+                app: "bonsai",
+                event: "change.opened",
+                eventDigest: "change-v1",
+                input: {
+                  beats: { literal: ["A pond at sunrise"] },
+                  aspect: { literal: "16:9" },
+                },
               },
-            },
-          ],
+            ]),
     },
   };
   const catalog = {
@@ -141,8 +147,56 @@ export function triggerUiFixture(input?: Draft["definition"]["input"]) {
       rows = rows.filter((row) => row.triggerId !== triggerId);
       return Promise.resolve({ kind: "disarmed" });
     },
+    rotate: () => Promise.resolve({ kind: "refused", reason: "No webhook." }),
   };
   return { draft, catalog, client, control };
+}
+
+/** A published webhook that is off, or on with its last request. */
+export function webhookUiFixture(on: boolean) {
+  const fixture = triggerUiFixture(undefined, [
+    { id: "order", on: "webhook", title: "New order" },
+  ]);
+  const webhook: WebhookState = {
+    url: "https://pond.fungi.team/api/workflows/webhooks/workflow_hook_7jy17b51g1dvbgcq5dpp8",
+    verifier: "standard-webhooks",
+    previousExpiresAt: null,
+    lastDelivery: {
+      deliveryId: "wf_trigger_reservation_one",
+      eventId: "order-1001",
+      bindingId: "workflow_hook_7jy17b51g1dvbgcq5dpp8",
+      status: "started",
+      reason: null,
+      runId: "run-one",
+      receivedAt: Date.UTC(2026, 11, 24, 9, 30),
+    },
+  };
+  const row = {
+    triggerId: "order",
+    registrationId: webhook.lastDelivery?.bindingId ?? "order",
+    state: "active" as const,
+    lastError: null,
+  };
+  let rows: readonly TriggerRow[] = on ? [{ ...row, webhook }] : [];
+  const reveal = (secret: string) => {
+    rows = [{ ...row, webhook: { ...webhook, lastDelivery: null, secret } }];
+  };
+  const control: TriggerControl = {
+    list: () => Promise.resolve(rows),
+    arm: () => {
+      reveal("whsec_bG9jYWwtdWktZml4dHVyZS1ub3QtYS1yZWFsLWtleQ==");
+      return Promise.resolve({ kind: "armed" });
+    },
+    disarm: () => {
+      rows = [];
+      return Promise.resolve({ kind: "disarmed" });
+    },
+    rotate: () => {
+      reveal("whsec_YW5vdGhlci11aS1maXh0dXJlLW5vdC1hLXJlYWwta2V5");
+      return Promise.resolve({ kind: "rotated" });
+    },
+  };
+  return { client: fixture.client, control };
 }
 
 /** Version 2 published while everything that is on still starts version 1. */
@@ -204,6 +258,8 @@ export function olderVersionFixture() {
             ],
             nextCursor: null,
           });
+        case "webhookControl":
+          return Promise.resolve({ bindings: [], next: null });
         case "eventTriggers":
           return Promise.resolve({
             eventTriggers: [
