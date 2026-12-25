@@ -474,8 +474,10 @@ export function AskAgent({
               onClick={() => {
                 void build();
               }}
+              loading={sending}
+              loadingLabel="Sending…"
             >
-              {sending ? "Sending…" : "Send"}
+              Send
             </Button>
           </span>
         </>

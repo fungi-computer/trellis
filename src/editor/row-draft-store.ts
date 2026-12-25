@@ -184,6 +184,14 @@ export function rowDraftStore(
         document: document(draft, result.revision),
       };
     },
+    async restoreBeforeAgent(expectedRevision) {
+      const source = await client.loadWorkflow(workflowId, "before-agent");
+      if (!source)
+        throw new Error(
+          "The draft from before the Agent's changes is no longer kept.",
+        );
+      return this.save(copiedDraft(source), expectedRevision);
+    },
     async restore(version, expectedRevision) {
       const selected = (await client.listVersions(workflowId)).find(
         (item) => item.version === version,

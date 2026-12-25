@@ -568,10 +568,10 @@ export function Triggers({
                       onClick={() => {
                         void older.move();
                       }}
+                      loading={older.moving}
+                      loadingLabel="Switching…"
                     >
-                      {older.moving
-                        ? "Switching…"
-                        : `Switch to ${older.older.latest}`}
+                      {`Switch to ${older.older.latest}`}
                     </Button>
                   </div>
                 ) : null}

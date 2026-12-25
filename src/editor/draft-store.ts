@@ -82,6 +82,8 @@ export type DraftHead = Readonly<{
     at: number;
   }>[];
   liveVersion: number | null;
+  /** The revision before the Agent's saves, when no person saved after them. */
+  beforeAgent?: number | undefined;
 }> | null;
 
 /** Scoped to one authorized Workflow. W4 owns identity, access and persistence. */
@@ -106,6 +108,8 @@ export type DraftStore = {
     version: number,
     expectedRevision: number,
   ): ReturnType<DraftStore["save"]>;
+  /** Saves the draft as it was before the Agent's saves, using its revision. */
+  restoreBeforeAgent?(expectedRevision: number): ReturnType<DraftStore["save"]>;
   /** Resolves with the completed version; known publication failures reject with Agar AppError. */
   publish?(revision: number, signal?: AbortSignal): Promise<number>;
   /** Resumes observation of the accepted publication without submitting a new write. */

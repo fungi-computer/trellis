@@ -48,6 +48,12 @@ const deniedRefusal = S.Struct({
   code: S.Literals(["CAPABILITY_DENIED", "CAPABILITY_REVOKED"]),
 });
 const isDeniedRefusal = S.is(deniedRefusal);
+/** A method the App itself refused; its message is the App's own sentence. */
+const methodRefusal = S.Struct({
+  code: S.Literal("METHOD_REFUSED"),
+  message: S.String,
+});
+const isMethodRefusal = S.is(methodRefusal);
 
 /**
  * Run a call whose failure the editor explains to the person: a refused or
@@ -66,6 +72,8 @@ async function reading<T>(
     let load: LoadCause = { kind: "transport" };
     if (cause instanceof z.ZodError) load = { kind: "decode", subject };
     else if (isDeniedRefusal(cause)) load = { kind: "denied" };
+    else if (isMethodRefusal(cause))
+      load = { kind: "refused", words: cause.message };
     throw new LoadFailure(load, { cause });
   }
 }
@@ -135,7 +143,7 @@ export function workflowClient(
   }
   async function loadWorkflowRaw(
     workflowId: string,
-    at: "draft" | { commit: string } = "draft",
+    at: "draft" | "before-agent" | { commit: string } = "draft",
   ) {
     let doc = await call(
       "loadWorkflow",
@@ -144,7 +152,8 @@ export function workflowClient(
     );
     if (doc && "error" in doc) throw workflowRefusal(doc.error, "workflow");
     if (doc && "kind" in doc) {
-      if (at === "draft") throw new LoadFailure({ kind: "rebuilding" });
+      if (at === "draft" || at === "before-agent")
+        throw new LoadFailure({ kind: "rebuilding" });
       await rebuild({ workflowId, at });
       doc = await call(
         "loadWorkflow",
@@ -156,7 +165,7 @@ export function workflowClient(
     if (doc && "kind" in doc) throw new LoadFailure({ kind: "rebuilding" });
     if (!doc) return null;
     const saved =
-      at === "draft"
+      at === "draft" || at === "before-agent"
         ? contract.draftDocument.parse(doc)
         : contract.document.parse(doc);
     try {
@@ -346,7 +355,7 @@ export function workflowClient(
     },
     loadWorkflow: (
       workflowId: string,
-      at: "draft" | { commit: string } = "draft",
+      at: "draft" | "before-agent" | { commit: string } = "draft",
     ) => reading("workflow", () => loadWorkflowRaw(workflowId, at)),
     saveDraft: (workflowId: string, draft: Draft, expectedRevision: number) =>
       reading("workflow", () =>

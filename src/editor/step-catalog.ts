@@ -74,7 +74,7 @@ const controlSteps: readonly StepEntry[] = [
     appId: null,
     method: null,
     name: "Map",
-    description: "Apply a graph to each item",
+    description: "Run steps on each item",
     create: (id) => ({
       id,
       kind: "map",
@@ -117,7 +117,7 @@ const controlSteps: readonly StepEntry[] = [
     appId: null,
     method: null,
     name: "Code",
-    description: "Reshape mapped JSON",
+    description: "Shape values with JavaScript",
     create: createCodeNode,
   },
 ];

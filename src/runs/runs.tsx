@@ -31,7 +31,7 @@ import type { Draft, DraftCatalog } from "../editor/draft-store.js";
 import type { WorkflowClient } from "../workflow-client.js";
 import { definitionAppIds } from "../../backend/catalog.js";
 import { useChrome } from "@fungi.computer/agar/react";
-import { ReviewDock } from "./review-dock.js";
+import { ReviewDock, ReviewEnds } from "./review-dock.js";
 import { NodeStatus } from "./node-status.js";
 import { OutputError, type ReadMedia } from "./output-preview.js";
 import { RunAgain } from "./run-again.js";
@@ -211,6 +211,10 @@ function RunDetail({
     (review) => review.status === "pending",
   );
   const finished = run !== undefined && runSection(run) === "finished";
+  // The first deadline: an unanswered review fails the whole run.
+  const deadlines = pending.flatMap(({ expiresAt }) => expiresAt ?? []);
+  const reviewEnds =
+    deadlines.length === 0 ? undefined : Math.min(...deadlines);
   const finish = runFinish(steps, items, progress.costMilliunits);
   const definition = graph?.draft.definition;
   const nodeStates = definition
@@ -258,6 +262,12 @@ function RunDetail({
             <time dateTime={new Date(item.startedAt).toISOString()}>
               {versionRelativeTime(new Date(item.startedAt).toISOString())}
             </time>
+            {reviewEnds === undefined ? null : (
+              <>
+                {" "}
+                · <ReviewEnds at={reviewEnds} />
+              </>
+            )}
           </span>
           {"webhookDelivery" in item && item.webhookDelivery ? (
             <p>
@@ -314,10 +324,11 @@ function RunDetail({
                   </Button>
                   <Button
                     variant="destructive"
-                    disabled={cancelling}
                     onClick={() => void cancel()}
+                    loading={cancelling}
+                    loadingLabel="Cancelling…"
                   >
-                    {cancelling ? "Cancelling…" : "Confirm cancellation"}
+                    Confirm cancellation
                   </Button>
                 </DialogFooter>
               </DialogContent>
@@ -352,7 +363,7 @@ function RunDetail({
       strip={compact && graph ? <RunStrip steps={strip} /> : undefined}
       panel={
         <>
-          {pending.map(({ review }) => {
+          {pending.map(({ review, expiresAt }) => {
             const candidates = definition
               ? [
                   definition,
@@ -387,6 +398,7 @@ function RunDetail({
                 key={`${review.nodeId}:${review.iteration}`}
                 runId={item.runId}
                 review={review}
+                expiresAt={expiresAt}
                 detail={node?.kind === "review" ? node.detail : undefined}
                 choices={node?.kind === "review" ? node.choices : undefined}
                 format={format}

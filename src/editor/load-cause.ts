@@ -29,6 +29,7 @@ const loadCauseSchema = S.Union([
     subject: S.Literals(["workflow", "version", "run"]),
   }),
   S.Struct({ kind: S.Literal("host-refusal") }),
+  S.Struct({ kind: S.Literal("refused"), words: S.String }),
   S.Struct({ kind: S.Literal("unexpected") }),
 ]);
 export type LoadCause = typeof loadCauseSchema.Type;
@@ -62,7 +63,7 @@ export const loadCause = S.decodeUnknownSync(
 export function loadCauseWords(cause: LoadCause): string {
   switch (cause.kind) {
     case "hub-index":
-      return "the Hub couldn't list Apps right now.";
+      return "Fungi couldn't list your Apps right now.";
     case "decode":
       return cause.subject === "catalog"
         ? "an App's catalog entry didn't match what Trellis expects."
@@ -74,7 +75,7 @@ export function loadCauseWords(cause: LoadCause): string {
     case "unavailable":
       return "the workflow host is unavailable; try again shortly.";
     case "rebuilding":
-      return "the Hub is still rebuilding this workflow's copies; try again shortly.";
+      return "Fungi is still rebuilding this workflow's copies; try again shortly.";
     case "not-found":
       if (cause.subject === "run")
         return "this run no longer exists or isn't available to you.";
@@ -83,6 +84,8 @@ export function loadCauseWords(cause: LoadCause): string {
         : "this workflow no longer exists.";
     case "host-refusal":
       return `${typedFailureCause(cause)}.`;
+    case "refused":
+      return cause.words.endsWith(".") ? cause.words : `${cause.words}.`;
     case "unexpected":
       return "Trellis hit an unexpected problem.";
   }

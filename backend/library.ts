@@ -84,6 +84,7 @@ export function createWorkflowLibrary({
     | "publications"
     | "drafts"
     | "draftHead"
+    | "draftBeforeAgent"
     | "librarySnapshot"
     | "recordLibrary"
     | "invalidateLibrary"
@@ -132,10 +133,15 @@ export function createWorkflowLibrary({
       return { kind: "stale", ref: request.ref, head: current };
     }
   }
-  function read(workflowId: string, at: "draft" | { commit: string }) {
+  function read(
+    workflowId: string,
+    at: "draft" | "before-agent" | { commit: string },
+  ) {
     workflowIdSchema.parse(workflowId);
     if (at === "draft")
       return Promise.resolve(index?.drafts.read(workflowId) ?? null);
+    if (at === "before-agent")
+      return Promise.resolve(index?.draftBeforeAgent(workflowId) ?? null);
     const key = `at:${workflowId}:${at.commit}`;
     const copied = index?.documents.read(key);
     if (copied?.kind !== "ready")

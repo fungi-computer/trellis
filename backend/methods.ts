@@ -125,6 +125,7 @@ const granted = (context: WorkflowMethodContext) => {
   return context.env.WORKFLOWS;
 };
 export const appBackend = defineAppBackend<WorkflowMethodContext>({
+  app: "trellis",
   sync: { method: "continuePublication" },
   gills: [workflowLibraryGill],
   toolFamily: { name: "flows", list: "listWorkflowTools", call: "runWorkflow" },

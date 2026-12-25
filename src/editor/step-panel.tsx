@@ -141,7 +141,7 @@ export function StepPanel({
             size="xs"
             variant="outline"
             disabled
-            title="Testing one step is not here yet."
+            title="Testing one step isn't available yet."
           >
             Test step
           </Button>

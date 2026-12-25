@@ -319,7 +319,7 @@ export function PinMismatch({
             {offer.label}
           </Button>
         ))}
-        <ul className="wf-legend" aria-label="Pin colours">
+        <ul className="wf-legend" aria-label="Pin colors">
           {legend.map((token) => (
             <li key={token}>
               <span

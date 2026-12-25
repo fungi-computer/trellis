@@ -10,8 +10,8 @@ happens.
 
 - **Draw it, don't script it.** Add steps with **Tab**, wire typed pins, and
   Trellis checks the graph as you edit.
-- **Start it your way.** By hand, on a schedule, from an App event such as a
-  Bonsai push or merge, or from a webhook.
+- **Start it your way.** By hand, on a schedule, or from an App event such as a
+  Bonsai push or merge.
 - **Watch every run.** **Runs** shows each step's state, outputs, duration and
   cost, with image and video previews.
 - **You stay in the loop.** Add review steps; only a person can answer them.
@@ -23,44 +23,31 @@ happens.
 ## Quick start
 
 Trellis is one of the starter Apps of
-[Oyster](https://github.com/fungi-computer/oyster), the open App host that runs
-on your own Cloudflare account. On Oyster, each run executes on Cloudflare
-Workflows, and its steps call the same App methods your agents use.
+[Oyster](https://github.com/fungi-computer/oyster), the open-source App host you
+run yourself. To try it on your own machine you need Node 24.2 or newer and Git:
 
-Run this against a deployed Oyster (see the
-[Oyster quick start](https://github.com/fungi-computer/oyster#deploy-to-cloudflare)):
+```sh
+npx @fungi.computer/oyster try
+```
+
+Open the sign-in link it prints. The desktop opens first; Trellis appears in the
+launcher once it has built.
+
+On an Oyster deployed to your Cloudflare account (see
+[Deploy to Cloudflare](https://github.com/fungi-computer/oyster#deploy-to-cloudflare)):
 
 ```sh
 export OYSTER_URL=https://oyster.<your-subdomain>.workers.dev
 export OYSTER_OWNER_KEY=<your owner key>
-npx oyster install-apps
+npx @fungi.computer/oyster install-apps
 ```
 
-Sign in at `$OYSTER_URL/login` with the owner key and open Trellis from the
-Tourtois desktop. To look around first, run the real UI with sample data from a
-Fungi monorepo checkout with dependencies installed:
-
-```sh
-pnpm workbench:prepare
-pnpm exec ladle serve --port 61983
-```
-
-Then open
-<http://localhost:61983/?story=trellis--editor&mode=preview&theme=light>. This
-is sample data (a sample workflow draft), not a live Oyster.
+It builds the starter Apps (Tourtois, Bonsai, Shed, Inkcap, Trellis, Prints,
+Grove and Settings), shows the permissions they ask for and installs them when
+you confirm. Sign in at `$OYSTER_URL/login` with the owner key and open Trellis
+from the launcher.
 
 ## Common tasks
-
-In a narrow App window, selecting a step opens its fields in a bottom sheet.
-Close the sheet to use the whole canvas; the window header and footer stay
-usable. Widening the window brings back the resizable inspector column.
-
-**New workflow** opens the template gallery; an empty library starts here too.
-Choose a whole template card, describe a workflow to an Agent, or choose
-**Blank** for an empty canvas. Choosing a template opens its first step with the
-first field selected. Transform outputs have named fields; **Advanced (JSON)**
-keeps the full mappings available. Trellis asks for Git access when choosing a
-template saves the draft, without a separate approval row before the gallery.
 
 - Press **Tab** on the **Canvas** to search for a step and add it where the
   pointer is, or drag a wire off a pin and let go to see the steps that take it.
@@ -75,38 +62,22 @@ template saves the draft, without a separate approval row before the gallery.
 - Follow a run in **Runs**: each step's state, outputs, duration and cost, with
   image and video previews. Approve or reject review steps there; only a person
   can answer a review.
-- Select the **Start** step to start a published version on a schedule, on an
-  App event such as a Bonsai push or merge, or from a webhook, and have it
-  report its ending to one of your chats.
+- Select the **Start** step to start a published version on a schedule or on an
+  App event such as a Bonsai push or merge, and have it report its ending to one
+  of your chats.
 - Use the **Scheduled** filter on **Workflows** to see published workflows with
   timer triggers, including paused ones. The row switch pauses or resumes the
-  workflow; edit its Start step to change the schedule. **Templates** and
-  **Schedules** are no longer separate tabs.
-- The interim **Agent schedules** filter retains Almanac reminders and Session
-  Loops independently of workflow Git access; it is also in the window menu when
-  the empty library is showing New workflow. Its controls call the original
-  owners and retain accepted work and history. Agent read and management
-  approval remain independent.
+  workflow; edit its Start step to change the schedule.
+- The **Agent schedules** filter lists the timers your Agents set for
+  themselves. Pause, resume or delete one there.
 - Choose a template on **New workflow**: Bonsai checks (run `npm test` on each
   Change and report the result), Build on merge, Review a result, Storyboard
   (panels from Prints with a review per beat) and Storyboard + Save to git.
 - **Export**, **Import** and **Fork** workflows as JSON.
 
-### Build on merge
-
-After each accepted merge, Bonsai requests this template through
-**WORKFLOWS.runGraph** for an already registered repository. The input is the
-registered App ID, the exact accepted Git revision and the target installation
-name; the Bonsai binding is the live calling installation. The template's
-published identity is pinned to that caller's Release source revision.
-
-The three steps are **build → verify → install**, with result cards.
-Verification waits for the build's boot gate, decodes the recorded Release and
-checks its source revision before exposing it to installation. Failed builds and
-mismatched Releases stop there. Installation requires Workflow-owned authority;
-ordinary App-origin calls do not receive an exemption. This template contains no
-review step or review configuration. New permissions still require owner consent
-and must preserve the running Release.
+**New workflow** opens the template gallery. Pick a template, describe a
+workflow to an Agent, or choose **Blank**. In a narrow window, a step's fields
+open in a sheet at the bottom.
 
 ## Where next
 
@@ -114,6 +85,14 @@ Open it from the Tourtois launcher next to your other Apps. The reference below
 has the details.
 
 ## Reference
+
+### Build on merge
+
+Bonsai starts this template after every push or merge to `main` of a repository
+that is an App. It has three steps: build, verify, install. A failed build, or a
+Release that does not match the merged commit, stops it. It has no review step.
+If the new Release asks for more permissions, the owner must agree first and the
+running Release stays.
 
 ### Get it
 
@@ -124,7 +103,7 @@ run:
 ```sh
 export OYSTER_URL=https://oyster.<your-subdomain>.workers.dev
 export OYSTER_OWNER_KEY=<your owner key>
-npx oyster install-apps
+npx @fungi.computer/oyster install-apps
 ```
 
 The installer clones this repository and the six others, seeds each on your
@@ -152,8 +131,8 @@ replace the running Trellis, or at a new id to keep both.
 
 To work from GitHub instead, fork this repository and point the installer at
 your forks with `--repositories <base URL>` and `--ref <branch or tag>`. The
-installer reads all seven starter Apps from that base, so fork them under one
-account.
+installer reads every starter App from that base, so fork them all under one
+account. The Settings App's repository is called `terrarium`.
 
 ### How workflows are stored
 
@@ -172,7 +151,7 @@ workflow stored without them loads and publishes unchanged.
 
 Agents call Trellis through Oyster's MCP endpoint, or at
 `POST $OYSTER_URL/apps/trellis/methods/<name>` with a key; see
-[Git, keys and MCP](https://github.com/fungi-computer/oyster#git-keys-and-mcp).
+[Git, keys and MCP](https://github.com/fungi-computer/oyster#connect-your-agents).
 
 | Method                                               | What it does                                                                        |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------- |

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useUnsavedPageGuard } from "@fungi.computer/agar/react";
 import { Button } from "@fungi.computer/caps/components/button";
 import {
   Dialog,
@@ -54,16 +55,7 @@ export function useUnsavedGuard(
       answer.current = null;
     };
   }, [onGuard, saveNow]);
-  useEffect(() => {
-    if (!unsaved) return;
-    const ask = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-    };
-    window.addEventListener("beforeunload", ask);
-    return () => {
-      window.removeEventListener("beforeunload", ask);
-    };
-  }, [unsaved]);
+  useUnsavedPageGuard(unsaved);
   return { asking, settle };
 }
 

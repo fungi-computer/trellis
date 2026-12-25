@@ -1,5 +1,57 @@
 # @fungi.computer/trellis
 
+## 0.43.0
+
+### Minor Changes
+
+- Changes since 0.42.0:
+
+  - fix(apps): say what happened when an App refuses
+  - fix(prints): say try again once, and match tests to the new words
+  - fix(hub): plain words for failures and styled pages where a person lands
+  - fix(readmes): name the starter Apps instead of counting seven
+  - fix(agar): keep a refused method's words into the App's frame
+  - fix(inkcap): keep unsaved writing across a reload; say why a save can't
+    happen
+  - fix(trellis): undo only the agent's draft changes
+  - fix(trellis): accept a note on a review answer and show when a review ends
+  - fix(caps): send an App opened on somebody's own Oyster to its desktop
+  - fix(readmes): drop internal notes and narrow two claims
+  - fix(caps): show the app's icon and a way to Fungi outside a Team
+  - fix(readmes): commands that work and claims that are true
+  - fix(apps): say where to open grove, trellis and bonsai outside a team
+  - fix(caps): keep buttons and loading screens the same size while they work
+  - fix(trellis): stop promising webhook triggers in the README
+  - fix(apps): use one plain name for things in buttons, menus and hints
+  - feat(workbench): make readme screenshots repeatable
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.5.2
+  - @fungi.computer/agar@0.52.0
+  - @fungi.computer/braid@0.10.1
+  - @fungi.computer/cairn@0.1.3
+  - @fungi.computer/caps@0.28.0
+  - @fungi.computer/maosaico@0.3.7
+  - @fungi.computer/puffball@0.29.0
+  - @fungi.computer/shiitake-extensions@0.18.2
+  - @fungi.computer/sigils@0.5.0
+  - @fungi.computer/stipe@0.1.6
+  - @fungi.computer/watchdog@0.5.1
+  - @fungi.computer/workflows-wire@0.8.1
+
 ## 0.42.0
 
 ### Minor Changes

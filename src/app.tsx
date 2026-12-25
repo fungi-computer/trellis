@@ -1,6 +1,8 @@
 import { applyTheme, getTheme } from "@fungi.computer/stipe/theme";
 import { AppError, type AppRoot } from "@fungi.computer/agar";
 import { connectApp } from "@fungi.computer/agar-browser";
+import { OpenFromTeam } from "@fungi.computer/caps/blocks/open-from-team";
+import { Sigil } from "@fungi.computer/sigils";
 import { useAppContext } from "@fungi.computer/agar/react";
 import { type AppMountState } from "@fungi.computer/agar-browser/react";
 import { WorkflowsHomeLoading } from "./workflows/home-loading.js";
@@ -20,7 +22,7 @@ const ENDED: ReadonlySet<string> = new Set([
   "disposed",
 ]);
 
-/** Connect to the parent host; standalone the App shows its signed-out state. */
+/** Connect to the parent host; outside a Team the App says where to open it. */
 export function WorkflowApp({
   connect = connectApp,
 }: {
@@ -90,11 +92,18 @@ export function WorkflowApp({
       restoreTheme();
     };
   }, [connect]);
+  if (connection.status === "standalone")
+    return (
+      <OpenFromTeam
+        icon={<Sigil name="trellis" />}
+        title="Trellis can't show workflows here"
+      />
+    );
   return (
     <>
       {connection.status === "not-hosted" && (
         <p role="alert">
-          The App host did not connect. Reopen Trellis through your Team.
+          Trellis didn't connect. Open it from your Team's desktop.
         </p>
       )}
       <WorkflowView app={connection.app} />

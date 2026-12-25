@@ -30,7 +30,7 @@ export function presentSchedule(
 ) {
   const record = subject.row.schedule;
   const loop = subject.row.kind === "loop" ? subject.row.schedule : null;
-  const kindLabel = loop ? "Session Loop" : "Reminder";
+  const kindLabel = loop ? "Loop" : "Reminder";
   const kindSigil: SigilName = loop ? "loop" : "schedule";
   const title = subject.row.schedule.prompt;
   const repeats = record.cron

@@ -142,12 +142,13 @@ export const libraryMethods = {
   }),
   loadWorkflow: defineAppMethod({
     description:
-      "Read a saved draft row or immutable published copy, including editor layout.",
+      "Read a saved draft row, the draft as it was before an Agent's latest saves, or an immutable published copy, including editor layout.",
     effect: "read",
     requires: ["git.repository"],
     input: workflow.extend({
       at: z.union([
         z.literal("draft"),
+        z.literal("before-agent"),
         z.strictObject({ commit: gitSha1Schema }),
       ]),
     }),

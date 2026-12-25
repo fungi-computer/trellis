@@ -14,6 +14,8 @@ import { diffDrafts } from "./draft-diff.js";
 import { emptyDraft } from "./draft-store.js";
 import { loadCause, type LoadCause } from "./load-cause.js";
 
+type SaveResult = Awaited<ReturnType<DraftStore["save"]>>;
+
 const AUTOSAVE_IDLE_MS = 800;
 /** The canvas asks who saved the draft this often while it is on screen. */
 const HEAD_POLL_MS = 2000;
@@ -435,6 +437,23 @@ export function useDraft(store: DraftStore) {
       : head !== null && head.liveVersion === null
         ? emptyDraft()
         : null;
+  // Undo takes back the Agent's saves alone while the kept draft is current and
+  // this window holds nothing newer. Otherwise it goes back to the live
+  // version, and asks first when that would drop a person's edits too.
+  const onlyAgent =
+    document !== null &&
+    head !== null &&
+    draft === document.draft &&
+    head.revision === document.revision &&
+    head.beforeAgent !== undefined &&
+    store.restoreBeforeAgent !== undefined;
+  const losesEdits =
+    !onlyAgent &&
+    document !== null &&
+    head !== null &&
+    (draft !== document.draft ||
+      document.revision > head.revision ||
+      head.changedSince.some((change) => change.actor.kind !== "agent"));
   // The diff only counts when an Agent saved since the live version, and it
   // stays hidden after Keep until an Agent saves again.
   const agentChange =
@@ -450,8 +469,12 @@ export function useDraft(store: DraftStore) {
                 live: liveDraft,
                 revision: newestAgentRevision,
                 agentId: newestAgentId,
-                /** Undo goes back to the live version; a first draft has none. */
-                canUndo: head?.liveVersion != null,
+                /** A first draft has no live version to fall back to. */
+                canUndo: onlyAgent || head?.liveVersion != null,
+                /** The live version Undo would return to, dropping your edits. */
+                undoDropsEditsSince: losesEdits
+                  ? (head.liveVersion ?? undefined)
+                  : undefined,
               }
             : null;
         })()
@@ -468,20 +491,24 @@ export function useDraft(store: DraftStore) {
           by: head.changedSince.at(0)?.actor.kind ?? ("member" as const),
         }
       : null;
-  async function restoreTo(target: number, notice: string, failed = "") {
-    if (!store.restore || !document || saving || restoring) return;
+  async function restoreTo(
+    restore: ((expectedRevision: number) => Promise<SaveResult>) | undefined,
+    notice: string,
+    failed = "",
+  ) {
+    if (!restore || !document || saving || restoring) return false;
     setRestoring(true);
     setRestoreError(null);
     setRestoreNotice(null);
     try {
-      const result = await store.restore(target, document.revision);
-      if (!live.current) return;
+      const result = await restore(document.revision);
+      if (!live.current) return false;
       if (result.status === "conflict") {
         setConflict(true);
         setRestoreError(
           "This draft changed elsewhere. Reload the draft before restoring.",
         );
-        return;
+        return false;
       }
       const known = discovery.current;
       const restored =
@@ -496,6 +523,7 @@ export function useDraft(store: DraftStore) {
       setRetryWaiting(false);
       setVersion(undefined);
       setRestoreNotice(notice);
+      return true;
     } catch (cause) {
       if (live.current)
         setRestoreError(
@@ -507,6 +535,7 @@ export function useDraft(store: DraftStore) {
     } finally {
       if (live.current) setRestoring(false);
     }
+    return false;
   }
   /** Keep this window's version: it is saved over the newer one. */
   async function keepLocal() {
@@ -562,7 +591,10 @@ export function useDraft(store: DraftStore) {
     restoreNotice,
     restoreVersion: async () => {
       if (version === undefined) return;
-      await restoreTo(version, `Restored v${String(version)} as a draft`);
+      await restoreTo(
+        store.restore?.bind(store, version),
+        `Restored v${String(version)} as a draft`,
+      );
     },
     agentChange,
     remoteChange,
@@ -570,11 +602,24 @@ export function useDraft(store: DraftStore) {
       if (newestAgentRevision !== null) setKeptRevision(newestAgentRevision);
     },
     undoAgentChanges: async () => {
+      const failed = "Couldn't undo the Agent's changes: ";
+      if (onlyAgent) {
+        // The head still lists what was just undone until it is read again.
+        if (
+          await restoreTo(
+            store.restoreBeforeAgent?.bind(store),
+            "Undid the Agent's changes",
+            failed,
+          )
+        )
+          setKeptRevision(newestAgentRevision);
+        return;
+      }
       if (head?.liveVersion == null) return;
       await restoreTo(
-        head.liveVersion,
+        store.restore?.bind(store, head.liveVersion),
         `Undid the Agent's changes, back to v${String(head.liveVersion)}`,
-        "Couldn't undo the Agent's changes: ",
+        failed,
       );
     },
     published,

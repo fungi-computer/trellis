@@ -217,6 +217,8 @@ export function switchClient(world: SwitchWorld) {
         );
         return Promise.resolve({ kind: "disarmed" });
       }
+      case "webhookControl":
+        return Promise.resolve({ bindings: [], next: null });
       default:
         return Promise.reject(new Error(`Unexpected fixture method ${method}`));
     }

@@ -236,8 +236,10 @@ export function Templates({
                     setRefreshing(true);
                     setAttempt((value) => value + 1);
                   }}
+                  loading={refreshing}
+                  loadingLabel="Refreshing Apps…"
                 >
-                  {refreshing ? "Refreshing Apps…" : "Refresh Apps"}
+                  Refresh Apps
                 </Button>
               </div>
               <div className="wf-templates">

@@ -907,6 +907,7 @@ function Editor({
                       : agentNames?.[shownChange.agentId]
                   }
                   busy={state.restoring}
+                  dropsEditsSince={shownChange.undoDropsEditsSince}
                   onKeep={state.keepAgentChanges}
                   onUndo={
                     shownChange.canUndo

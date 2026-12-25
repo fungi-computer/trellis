@@ -8,11 +8,22 @@ import { useRunNotice } from "./run-notice.js";
 import type { WorkflowClient } from "../workflow-client.js";
 import { stepPosition, type Review } from "./run-state.js";
 import { OutputPreview, type ReadMedia } from "./output-preview.js";
+import { versionRelativeTime } from "../history/relative-time.js";
 import { NodeStatus } from "./node-status.js";
+/** "Review ends in 23h", with the exact time on hover. */
+export function ReviewEnds({ at }: { at: number }) {
+  const when = new Date(at);
+  return (
+    <time dateTime={when.toISOString()} title={when.toLocaleString()}>
+      Review ends {versionRelativeTime(when.toISOString())}
+    </time>
+  );
+}
 /** The question a run is waiting on, docked where a composer sits. */
 export function ReviewDock({
   runId,
   review,
+  expiresAt,
   detail,
   choices,
   format,
@@ -22,6 +33,8 @@ export function ReviewDock({
 }: {
   runId: string;
   review: Review;
+  /** When the run stops waiting for this answer. */
+  expiresAt?: number | undefined;
   /** The review node's line about where the run is, before its placeholders are filled. */
   detail?: string | undefined;
   choices?: readonly { id: string; label: string; description?: string }[];
@@ -157,6 +170,7 @@ export function ReviewDock({
             className="wf-dock-note"
             aria-label="Note"
             placeholder="Add a note (optional)"
+            maxLength={1000}
             value={note}
             disabled={sending}
             onChange={(event) => {
@@ -164,7 +178,15 @@ export function ReviewDock({
             }}
           />
         ) : null}
-        <p className="wf-dock-foot wf-muted">Only a person can answer.</p>
+        <p className="wf-dock-foot wf-muted">
+          Only a person can answer.
+          {expiresAt === undefined ? null : (
+            <>
+              {" "}
+              <ReviewEnds at={expiresAt} />; with no answer, the run fails.
+            </>
+          )}
+        </p>
       </div>
     </section>
   );

@@ -42,7 +42,7 @@ function causeOf(code: string, step: string): string {
     case "missing_input":
       return `${step} is missing an input.`;
     case "code_execution_unavailable":
-      return "Code steps cannot run on this host.";
+      return "Code steps can't run here.";
     case "pending_budget":
       return `${step} waited too long to finish.`;
     default:

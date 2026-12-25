@@ -1,7 +1,7 @@
 import { workflowIdSchema } from "@fungi.computer/braid";
 import * as z from "zod";
 import * as Schema from "effect/Schema";
-import { workflowDefinitionSchema } from "@fungi.computer/braid";
+import { canonicalJson, workflowDefinitionSchema } from "@fungi.computer/braid";
 import { createReadCopies } from "@fungi.computer/agar/read-copy";
 import type { HostActor } from "@fungi.computer/puffball/app-method-runtime";
 import { createWorkflowLibraryStore } from "./library-store.js";
@@ -86,6 +86,50 @@ export function createWorkflowIndexes(storage: WorkflowStorage) {
   sql.exec(
     "CREATE TABLE IF NOT EXISTS workflow_publishers (workflow_id TEXT NOT NULL, version INTEGER NOT NULL, revision INTEGER NOT NULL, actor_kind TEXT NOT NULL, actor_id TEXT NOT NULL, published_at INTEGER NOT NULL, PRIMARY KEY (workflow_id, version))",
   );
+  // The draft as it stood before the Agent's newest run of saves, so Undo can
+  // take back those saves and nothing a person wrote.
+  sql.exec(
+    "CREATE TABLE IF NOT EXISTS workflow_draft_before_agent (workflow_id TEXT PRIMARY KEY, revision INTEGER NOT NULL, body TEXT NOT NULL)",
+  );
+  /** The draft revision of the newest publication; 0 when never published. */
+  function publishedRevision(workflowId: string) {
+    const row = sql
+      .exec(
+        "SELECT revision FROM workflow_publishers WHERE workflow_id = ? ORDER BY version DESC LIMIT 1",
+        workflowId,
+      )
+      .toArray()[0];
+    return row === undefined ? 0 : publishedRevisionRow.parse(row).revision;
+  }
+  /** Keep the draft an Agent is about to change, at the start of its run. */
+  function keepBeforeAgent(workflowId: string, revision: number) {
+    const agentSaved =
+      sql
+        .exec(
+          "SELECT revision FROM workflow_draft_changes WHERE workflow_id = ? AND revision = ? AND actor_kind = 'agent'",
+          workflowId,
+          revision,
+        )
+        .toArray().length > 0;
+    // A publication starts a new run too: Undo never reaches behind it.
+    if (agentSaved && revision > publishedRevision(workflowId)) return;
+    sql.exec(
+      "INSERT OR REPLACE INTO workflow_draft_before_agent (workflow_id, revision, body) SELECT workflow_id, revision, body FROM workflow_drafts WHERE workflow_id = ?",
+      workflowId,
+    );
+  }
+  /** The kept draft, while every save after it is an Agent's. */
+  function beforeAgent(workflowId: string) {
+    const raw = sql
+      .exec(
+        "SELECT revision, body FROM workflow_draft_before_agent AS kept WHERE workflow_id = ? AND NOT EXISTS (SELECT 1 FROM workflow_draft_changes AS later WHERE later.workflow_id = kept.workflow_id AND later.revision > kept.revision AND later.actor_kind <> 'agent')",
+        workflowId,
+      )
+      .toArray()[0];
+    if (raw === undefined) return null;
+    const row = draftRow.parse(raw);
+    return row.revision < publishedRevision(workflowId) ? null : row;
+  }
   function recordPublisher(
     workflowId: string,
     version: number,
@@ -214,6 +258,26 @@ export function createWorkflowIndexes(storage: WorkflowStorage) {
           const revision = expectedRevision + 1;
           const saved = draftDocument.parse({ ...body, revision });
           const { revision: savedRevision, ...content } = saved;
+          const kept = beforeAgent(workflowId);
+          if (actor.kind === "agent") {
+            if (current !== null) keepBeforeAgent(workflowId, current.revision);
+          } else if (
+            kept !== null &&
+            canonicalJson(z.json().parse(content)) ===
+              canonicalJson(z.json().parse(JSON.parse(kept.body)))
+          ) {
+            // The person put the draft back as it was before the Agent: its
+            // saves since are no longer changes to the draft.
+            sql.exec(
+              "DELETE FROM workflow_draft_changes WHERE workflow_id = ? AND revision > ?",
+              workflowId,
+              kept.revision,
+            );
+            sql.exec(
+              "DELETE FROM workflow_draft_before_agent WHERE workflow_id = ?",
+              workflowId,
+            );
+          }
           sql.exec(
             "INSERT INTO workflow_drafts (workflow_id, revision, body, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(workflow_id) DO UPDATE SET revision = excluded.revision, body = excluded.body, updated_at = excluded.updated_at",
             workflowId,
@@ -247,16 +311,8 @@ export function createWorkflowIndexes(storage: WorkflowStorage) {
       workflowIdSchema.parse(workflowId);
       const current = readDraft(workflowId);
       if (current === null) return null;
-      const published = sql
-        .exec(
-          "SELECT revision FROM workflow_publishers WHERE workflow_id = ? ORDER BY version DESC LIMIT 1",
-          workflowId,
-        )
-        .toArray()[0];
-      const since =
-        published === undefined
-          ? 0
-          : publishedRevisionRow.parse(published).revision;
+      const since = publishedRevision(workflowId);
+      const kept = beforeAgent(workflowId);
       const changedSince = sql
         .exec(
           "SELECT revision, actor_kind, actor_id, saved_at FROM workflow_draft_changes WHERE workflow_id = ? AND revision > ? ORDER BY revision DESC LIMIT ?",
@@ -283,7 +339,14 @@ export function createWorkflowIndexes(storage: WorkflowStorage) {
         revision: current.revision,
         changedSince,
         liveVersion: live?.version ?? null,
+        ...(kept !== null && { beforeAgent: kept.revision }),
       };
+    },
+    /** The draft Undo restores: what it was before the Agent's saves. */
+    draftBeforeAgent(workflowId: string) {
+      workflowIdSchema.parse(workflowId);
+      const kept = beforeAgent(workflowId);
+      return kept === null ? null : decodeDraft(kept);
     },
     libraryList: () => library.read(),
     documents,

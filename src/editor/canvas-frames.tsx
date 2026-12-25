@@ -156,7 +156,7 @@ export function FrameCard({ data, selected }: NodeProps<FrameCardNode>) {
                   type="button"
                   className="wf-frame-tone"
                   data-tone={tone}
-                  aria-label={`Colour ${tone}`}
+                  aria-label={`Color ${tone}`}
                   aria-pressed={tone === data.tone}
                   onClick={() => {
                     edit.onTone(tone);

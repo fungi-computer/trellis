@@ -479,7 +479,7 @@ export function Schedules({
                 ) : group.entries.length === 0 ? (
                   <p>{group.empty}</p>
                 ) : (
-                  <DataList aria-label={group.name + " schedule registrations"}>
+                  <DataList aria-label={group.name + " schedules"}>
                     {group.entries.map((row) => (
                       <DataRow
                         key={row.key}

@@ -501,7 +501,7 @@ export function MappedOutputs({
               {titles.get(ref.node) ??
                 (ref.node === "$input"
                   ? "Workflow input"
-                  : `Missing node ${ref.node}`)}
+                  : `Missing step ${ref.node}`)}
               {ref.node === "$input" ? ` (${names(ref.port)})` : ""}
             </span>
           </DataRow>

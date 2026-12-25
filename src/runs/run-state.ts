@@ -47,7 +47,14 @@ export const runStatusSchema = z.object({
    */
   input: z.record(z.string(), z.json()).nullable(),
   events: z.array(event),
-  reviews: z.array(z.object({ review: reviewSchema, status: z.string() })),
+  reviews: z.array(
+    z.object({
+      review: reviewSchema,
+      status: z.string(),
+      /** When an unanswered review ends and fails its run, in epoch milliseconds. */
+      expiresAt: z.number().int().nonnegative().optional(),
+    }),
+  ),
   status: z.string(),
   output: z.json(),
   error: z.json(),
