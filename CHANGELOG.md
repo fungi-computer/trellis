@@ -1,5 +1,12 @@
 # @fungi.computer/trellis
 
+## 0.43.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/shiitake-extensions@0.18.4
+
 ## 0.43.1
 
 ### Patch Changes
