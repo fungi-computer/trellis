@@ -1,6 +1,7 @@
 import type { AppGitPushFact } from "@fungi.computer/agar/git";
 import { DurableObject } from "cloudflare:workers";
-import { appBackend, type WorkflowMethodContext } from "./methods.js";
+import type { WorkflowMethodContext } from "./methods.js";
+import { scopedAppBackend } from "./scoped-backend.js";
 import { readWorkflowCatalog } from "./catalog.js";
 import { onWorkflowGitPush } from "./push.js";
 import { createWorkflowIndexes } from "./indexes.js";
@@ -37,4 +38,4 @@ class WorkflowFacet extends DurableObject<WorkflowMethodContext["env"]> {
   }
 }
 
-export const Trellis = appBackend.implement(WorkflowFacet);
+export const Trellis = scopedAppBackend.implement(WorkflowFacet);
