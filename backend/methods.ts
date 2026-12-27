@@ -16,6 +16,7 @@ import type {
 import { toolFamilyMethods } from "./tool-family.js";
 import { libraryMethods } from "./library-methods.js";
 import { testMethods } from "./test-methods.js";
+import { repositoryMethods } from "./repository-scope.js";
 import * as Schema from "effect/Schema";
 import { reviewAnswerSchema } from "@fungi.computer/braid";
 import {
@@ -133,6 +134,7 @@ export const appBackend = defineAppBackend<WorkflowMethodContext>({
     ...libraryMethods,
     ...testMethods,
     ...toolFamilyMethods,
+    ...repositoryMethods,
     listRuns: defineAppMethod({
       description:
         "List up to fifty runs from this installation, newest first.",
