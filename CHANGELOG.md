@@ -1,5 +1,25 @@
 # @fungi.computer/trellis
 
+## 0.44.0
+
+### Minor Changes
+
+- Changes since 0.43.6:
+
+  - feat(apps): ask for the job an App does, not for our App by name
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.56.0
+  - @fungi.computer/puffball@0.30.0
+  - @fungi.computer/shiitake-extensions@0.20.0
+  - @fungi.computer/agar-browser@0.5.8
+  - @fungi.computer/braid@0.10.7
+  - @fungi.computer/workflows-wire@0.8.7
+
 ## 0.43.6
 
 ### Patch Changes

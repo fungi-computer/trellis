@@ -349,7 +349,7 @@ export function WorkflowWorkspace({
     };
   }, []);
   const openGrove = useMemo(
-    () => (openIn ? () => openIn("grove", []) : undefined),
+    () => (openIn ? () => openIn({ appId: "grove" }, []) : undefined),
     [openIn],
   );
   const notifyRunFailure = useCallback(

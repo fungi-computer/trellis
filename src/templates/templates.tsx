@@ -150,7 +150,7 @@ export function Templates({
     if (!openIn) return;
     setBusy(true);
     try {
-      await openIn("app_marketplace", []);
+      await openIn({ role: "store" }, []);
     } catch (cause) {
       console.error("Bazaar could not be opened", cause);
       onFail(workflowFailureMessage("Couldn’t open Bazaar", cause));

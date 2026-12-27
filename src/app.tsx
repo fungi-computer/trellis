@@ -138,9 +138,9 @@ export function WorkflowView({ app }: { app: AppRoot | null }) {
   const openIn = useMemo<OpenInApp | undefined>(
     () =>
       app
-        ? (appId, params) =>
+        ? (target, params) =>
             openApp(app.capabilities, {
-              appId,
+              ...target,
               intent: { kind: "navigate", params },
             })
         : undefined,

@@ -14,7 +14,8 @@ import { formatDuration, type TimelineItem } from "./timeline-items.js";
 
 /** Open another App at what a step produced. */
 export type OpenInApp = (
-  appId: string,
+  /** An App by id, or whichever App the Team put in a role. */
+  target: Readonly<{ appId: string }> | Readonly<{ role: string }>,
   params: readonly Readonly<{ key: string; value: string }>[],
 ) => Promise<void>;
 
@@ -135,16 +136,18 @@ function Step({
             disabled={openIn === undefined}
             onClick={() => {
               setOpenError(null);
-              openIn?.(target.appId, target.params).catch((cause: unknown) => {
-                setOpenError(
-                  new Error(
-                    workflowFailureMessage(
-                      `Could not open ${item.app?.displayName ?? "the App"}`,
-                      cause,
+              openIn?.({ appId: target.appId }, target.params).catch(
+                (cause: unknown) => {
+                  setOpenError(
+                    new Error(
+                      workflowFailureMessage(
+                        `Could not open ${item.app?.displayName ?? "the App"}`,
+                        cause,
+                      ),
                     ),
-                  ),
-                );
-              });
+                  );
+                },
+              );
             }}
           >
             Open in {item.app.displayName}
