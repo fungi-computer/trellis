@@ -1,5 +1,14 @@
 # @fungi.computer/trellis
 
+## 0.44.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/caps@0.28.2
+  - @fungi.computer/agar-browser@0.5.12
+  - @fungi.computer/shiitake-extensions@0.20.5
+
 ## 0.44.4
 
 ### Patch Changes
