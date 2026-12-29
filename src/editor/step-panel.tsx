@@ -1,4 +1,5 @@
 import { useRunNotice } from "../runs/run-notice.js";
+import { GitAccessLines } from "./git-access.js";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Button } from "@fungi.computer/caps/components/button";
 import {
@@ -160,6 +161,7 @@ export function StepPanel({
           </DropdownMenu>
         </div>
       </header>
+      <GitAccessLines nodes={[node]} />
       <div className="wf-step-fields contents">{children}</div>
       {node.kind === "app" ? (
         <FieldSet

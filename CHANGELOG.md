@@ -1,5 +1,26 @@
 # @fungi.computer/trellis
 
+## 0.47.1
+
+### Patch Changes
+
+- Changes since 0.47.0:
+
+  - fix(trellis): type the Git access field with the public step type
+  - fix(trellis): toast a run's failure on the run page
+  - fix(trellis): edit a Git step's branches in the step panel
+  - fix(hub): close the gaps in Workflow pushes to Bonsai
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.60.0
+  - @fungi.computer/braid@0.11.0
+  - @fungi.computer/puffball@0.30.5
+  - @fungi.computer/agar-browser@0.6.6
+  - @fungi.computer/workflows-wire@0.8.18
+  - @fungi.computer/shiitake-extensions@0.20.14
+
 ## 0.47.0
 
 ### Minor Changes

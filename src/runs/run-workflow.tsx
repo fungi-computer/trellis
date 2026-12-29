@@ -16,6 +16,7 @@ import {
 } from "@fungi.computer/braid";
 import { workflowInputField } from "./input-form.js";
 import { humanTitle } from "../editor/human-title.js";
+import { allSteps, GitAccessLines } from "../editor/git-access.js";
 import type { WorkflowClient } from "../workflow-client.js";
 import type { RunStatus } from "./run-state.js";
 export function RunWorkflow({
@@ -211,6 +212,7 @@ export function RunWorkflow({
   ]);
   return (
     <div ref={form} className="grid gap-sm">
+      <GitAccessLines nodes={allSteps(ready.definition)} />
       <SchemaForm
         className="[--size-field:0.2rem]"
         schema={schema}

@@ -6,6 +6,7 @@ import {
   RunNoticeContext,
   outputErrorText,
   type RunNotify,
+  useRecordedRunFailure,
 } from "./run-notice.js";
 import { ReactFlowProvider } from "@xyflow/react";
 import {
@@ -99,6 +100,13 @@ function RunDetail({
   useEffect(() => {
     if (run) onStatus(run);
   }, [run, onStatus]);
+  // A failure is also a toast when it happens in front of the person: a run
+  // just started, or one seen still going. Reading old history says nothing.
+  const [justStarted] = useState(() => Date.now() - item.startedAt < 60_000);
+  const seenGoing = useRef(false);
+  if (run && ["running", "waiting"].includes(runBeadState(run)))
+    seenGoing.current = true;
+  useRecordedRunFailure(justStarted || seenGoing.current ? run : undefined);
   const [graph, setGraph] = useState<
     | (Pick<DraftCatalog, "catalog" | "appDisplay"> & {
         draft: Draft;

@@ -27,6 +27,7 @@ import { methodFor, nodePorts } from "./graph.js";
 import { InputFields, MappedOutputs } from "./input-fields.js";
 import { CodeFields } from "./code-node.js";
 import { StepPanel } from "./step-panel.js";
+import { GitAccessField } from "./git-access.js";
 import {
   inputTitle,
   nodePresentation,
@@ -222,6 +223,12 @@ function ScopedInspector({
             ? node.values[port]
             : undefined;
           const problem = problemOn(port);
+          if (port === "gitAccess")
+            return (
+              <div key={port} data-problem={problem ? true : undefined}>
+                <GitAccessField key={node.id} node={node} onChange={update} />
+              </div>
+            );
           return (
             <div key={port} data-problem={problem ? true : undefined}>
               <Field required={inputs.required?.includes(port)} error={problem}>
