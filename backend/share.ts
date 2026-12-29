@@ -1,3 +1,4 @@
+import { appCallInputMaxBytes } from "@fungi.computer/agar/apps";
 import { workflowIdSchema } from "@fungi.computer/braid";
 import * as S from "effect/Schema";
 import * as Result from "effect/Result";
@@ -47,7 +48,11 @@ export const shareBundleSchema = S.Struct({
 });
 type Bundle = typeof shareBundleSchema.Type;
 type Provenance = z.output<typeof provenanceSchema>;
-const maxShareBytes = 512 * 1024;
+/**
+ * A share file is imported in one App call and exported in one App reply, so it
+ * is measured as that call carries it: JSON-escaped, with the longest new ID.
+ */
+export const maxShareBytes = appCallInputMaxBytes;
 
 const graphsOf = (definition: WorkflowDefinition) => [
   { id: "root", graph: definition },
@@ -180,10 +185,16 @@ export function createWorkflowShare({
         { onExcessProperty: "error" },
       );
       const bytes = JSON.stringify(bundle);
-      const encoded = new TextEncoder().encode(bytes);
-      if (encoded.byteLength > maxShareBytes)
-        return { kind: "too_large" as const };
-      return { bytes, sha256: await digest(encoded) };
+      const exported = {
+        bytes,
+        sha256: await digest(new TextEncoder().encode(bytes)),
+      };
+      const size = new TextEncoder().encode(
+        JSON.stringify({ ...exported, workflowId: "x".repeat(128) }),
+      ).byteLength;
+      return size > maxShareBytes
+        ? { kind: "too_large" as const, size, limit: maxShareBytes }
+        : exported;
     },
     async importWorkflow(input: {
       bytes: string;

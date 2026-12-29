@@ -179,9 +179,12 @@ export function useTestRun({
             scope: scope.steps,
             before: scope.before,
           });
-        else if ("kind" in reply && reply.kind === "invalid")
-          setNotice(reply.issues.map((issue) => issue.message).join("; "));
-        else if ("error" in reply) setNotice(refusal(reply));
+        else if ("kind" in reply && reply.kind === "invalid") {
+          setPhase(idle);
+          reporter.current(
+            reply.issues.map((issue) => issue.message).join("; "),
+          );
+        } else if ("error" in reply) setNotice(refusal(reply));
         else setNotice("This test was already started with different choices.");
       } catch (cause) {
         console.error("Workflow test failed to start", cause);

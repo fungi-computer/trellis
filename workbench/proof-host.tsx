@@ -1,3 +1,4 @@
+import { parseNavigationStateInput } from "@fungi.computer/agar/host-contract";
 import { useSyncExternalStore } from "react";
 import {
   type AppBackHandler,
@@ -25,8 +26,18 @@ export function createProofHost() {
       listeners.delete(listener);
     };
   };
+  const rejected: AppNavigationState[] = [];
   const navigation: HostNavigation = {
     publish: (next) => {
+      // As a real host does: a report it cannot read changes nothing.
+      try {
+        parseNavigationStateInput(next);
+      } catch (cause) {
+        rejected.push(next);
+        return Promise.reject(
+          cause instanceof Error ? cause : new Error("Header refused"),
+        );
+      }
       state = next;
       for (const listener of listeners) listener();
       return Promise.resolve();
@@ -110,6 +121,8 @@ export function createProofHost() {
   }
   return {
     navigation,
+    /** Header reports the host refused. */
+    rejected: () => rejected,
     ProofHeader,
     /** What the App last published to the header. */
     published: () => state,

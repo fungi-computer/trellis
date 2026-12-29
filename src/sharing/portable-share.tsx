@@ -13,6 +13,7 @@ import { Textarea } from "@fungi.computer/caps/components/textarea";
 import { Select } from "@fungi.computer/caps/components/select";
 import { Disclosure } from "@fungi.computer/caps/components/disclosure";
 import { Alert } from "@fungi.computer/caps/components/alert";
+import { appBodySizeMessage } from "@fungi.computer/agar/errors";
 import {
   Dialog,
   DialogContent,
@@ -21,9 +22,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@fungi.computer/caps/components/dialog";
-import { shareBundleSchema } from "../../backend/share.js";
+import { maxShareBytes, shareBundleSchema } from "../../backend/share.js";
 import { shareCopyReply } from "@fungi.computer/workflows-wire";
 import type { WorkflowClient } from "../workflow-client.js";
+import { LoadFailure, workflowFailureMessage } from "../editor/load-cause.js";
 import "./portable-share.css";
 
 type Exported = {
@@ -54,7 +56,7 @@ function literalValues(
 function refusal(reply: Exclude<z.output<typeof shareCopyReply>, Copied>) {
   switch (reply.kind) {
     case "too_large":
-      return "The file exceeds 512 KiB.";
+      return "This workflow is too large to copy.";
     case "digest_mismatch":
       return "The bytes do not match the sender’s SHA-256.";
     case "invalid_bundle":
@@ -84,6 +86,7 @@ export function PortableShare({
   onImported,
   dialog,
   onDialog,
+  onFail,
 }: {
   client: Pick<
     WorkflowClient,
@@ -94,6 +97,8 @@ export function PortableShare({
   onImported: (workflowId: string) => void;
   dialog: ShareDialog | null;
   onDialog: (dialog: ShareDialog | null) => void;
+  /** Tells the person what could not be done, once, as a toast. */
+  onFail: (message: string) => void;
 }) {
   const [versions, setVersions] = useState<
     Awaited<ReturnType<WorkflowClient["listVersions"]>>
@@ -160,13 +165,14 @@ export function PortableShare({
       .then((result) => {
         if (!active) return;
         if ("kind" in result) {
-          setError(
-            new Error(
-              result.kind === "too_large"
-                ? "This workflow is too large to share as a file."
-                : "That version could not be found.",
-            ),
-          );
+          if (result.kind === "too_large")
+            onFail(
+              appBodySizeMessage("This share file", {
+                bytes: result.size,
+                limit: result.limit,
+              }),
+            );
+          else setError(new Error("That version could not be found."));
           return;
         }
         const bundle = S.decodeUnknownSync(S.fromJsonString(shareBundleSchema))(
@@ -190,7 +196,7 @@ export function PortableShare({
     return () => {
       active = false;
     };
-  }, [client, workflowId, version, dialog]);
+  }, [client, workflowId, version, dialog, onFail]);
   async function importDraft() {
     setBusy(true);
     setError(null);
@@ -208,9 +214,14 @@ export function PortableShare({
         setSaved({ workflowId: target, reply, bundle });
       } else setError(new Error(refusal(reply)));
     } catch (cause) {
-      setError(
-        new Error("The draft could not be imported. Try again.", { cause }),
-      );
+      if (cause instanceof LoadFailure && cause.load.kind === "too-large")
+        onFail(
+          workflowFailureMessage("The draft could not be imported", cause),
+        );
+      else
+        setError(
+          new Error("The draft could not be imported. Try again.", { cause }),
+        );
     } finally {
       setBusy(false);
     }
@@ -240,8 +251,14 @@ export function PortableShare({
     setError(null);
     setSaved(null);
     setBytes("");
-    if (file.size > 512 * 1024) {
-      setError(new Error("The file exceeds 512 KiB."));
+    if (file.size > maxShareBytes) {
+      onFail(
+        appBodySizeMessage(
+          "This file",
+          { bytes: file.size, limit: maxShareBytes },
+          "saved",
+        ),
+      );
       return;
     }
     try {

@@ -23,6 +23,8 @@ export type EditorChromeState = Readonly<{
   saving: boolean;
   conflict: boolean;
   saveFailed: boolean;
+  /** The host refused this draft for its size; nothing retries it. */
+  tooLarge: Readonly<{ bytes?: number; limit?: number }> | null;
   /** Schedules or App events are on, but still start an older version. */
   olderTriggers?: Readonly<{ running: string; latest: string }> | null;
   movingTriggers?: boolean;
@@ -60,12 +62,27 @@ export type EditorChromeActions = Readonly<{
   moveTriggers: () => void;
 }>;
 
+const kilobytes = (value: number) => `${value.toLocaleString("en-US")} KB`;
+
+/** The size rounds up and the limit down, so one byte over never reads equal. */
+function tooLargeWords({
+  bytes,
+  limit,
+}: NonNullable<EditorChromeState["tooLarge"]>) {
+  if (bytes === undefined) return "Too large to save";
+  const size = `Too large to save · ${kilobytes(Math.ceil(bytes / 1024))}`;
+  return limit === undefined
+    ? size
+    : `${size}, most is ${kilobytes(Math.floor(limit / 1024))}`;
+}
+
 /** Words for how the draft stands against what is saved. */
 function savedWords(state: EditorChromeState) {
   if (state.version !== undefined)
     return `Version ${String(state.version)} · read only${state.commit ? ` · ${state.commit.slice(0, 7)}` : ""}`;
   if (state.durability === "memory") return "Unsaved · this window only";
   if (state.conflict) return "Not saved · changed elsewhere";
+  if (state.tooLarge !== null) return tooLargeWords(state.tooLarge);
   if (state.saveFailed) return "Not saved · trying again";
   if (state.saving) return "Saving…";
   if (state.unsaved) return "Not saved";
@@ -270,7 +287,12 @@ export function editorChrome(
       {
         id: "saved",
         label: saved,
-        tone: saved === "Saved" ? ("success" as const) : ("neutral" as const),
+        tone:
+          saved === "Saved"
+            ? ("success" as const)
+            : state.saveFailed || state.conflict || state.tooLarge !== null
+              ? ("error" as const)
+              : ("neutral" as const),
       },
       // Which version this is: the draft, or the published version it matches.
       ...(readOnly

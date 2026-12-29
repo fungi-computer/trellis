@@ -55,6 +55,12 @@ const methodRefusal = S.Struct({
 });
 const isMethodRefusal = S.is(methodRefusal);
 
+const oversize = S.Struct({
+  reason: S.Literal("request_too_large"),
+  size: S.optional(S.Struct({ limit: S.optional(S.Finite) })),
+});
+const isOversize = S.is(oversize);
+
 /**
  * Run a call whose failure the editor explains to the person: a refused or
  * unreachable transport and a reply that does not decode become typed causes.
@@ -110,7 +116,24 @@ export function workflowClient(
     input: S.Json,
     schema: z.ZodType<T>,
   ): Promise<T> {
-    return schema.parse(await transport.call(method, JSON.stringify(input)));
+    const body = JSON.stringify(input);
+    let reply: unknown;
+    try {
+      reply = await transport.call(method, body);
+    } catch (cause) {
+      if (!isOversize(cause)) throw cause;
+      // The body is ours, so its size is known even when the host states none.
+      const limit = cause.size?.limit;
+      throw new LoadFailure(
+        {
+          kind: "too-large",
+          bytes: new TextEncoder().encode(body).byteLength,
+          ...(limit !== undefined && { limit }),
+        },
+        { cause },
+      );
+    }
+    return schema.parse(reply);
   }
   async function rebuild(
     target?: z.output<typeof contract.rebuildCopiesInput>["target"],

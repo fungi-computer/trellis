@@ -1,5 +1,38 @@
 # @fungi.computer/trellis
 
+## 0.47.0
+
+### Minor Changes
+
+- Changes since 0.46.3:
+
+  - fix: count both new calls after merging integration
+  - fix: satisfy package checks for the fitted header
+  - fix: limit every App call by its route and fit the header to the host
+  - fix: decide the App call input limit at dispatch and keep the header in
+    bounds
+  - fix(hub): hold workflow and preview calls to 64 KiB and end a size refusal
+  - fix(prints): say why a shot has no clip and keep focus on the board
+  - fix(hub): keep the large body limit for a signed-in member's own call
+  - feat(prints): show episodes as a board of shots
+  - fix(hub): let workflows only read Bonsai repositories for now
+  - fix(agar): carry app calls up to 240 KiB and name the size when refused
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.59.5
+  - @fungi.computer/braid@0.10.17
+  - @fungi.computer/caps@0.30.2
+  - @fungi.computer/puffball@0.30.4
+  - @fungi.computer/workflows-wire@0.8.17
+  - @fungi.computer/agar-browser@0.6.5
+  - @fungi.computer/shiitake-extensions@0.20.13
+
 ## 0.46.3
 
 ### Patch Changes
