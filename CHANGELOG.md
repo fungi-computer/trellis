@@ -1,5 +1,23 @@
 # @fungi.computer/trellis
 
+## 0.45.0
+
+### Minor Changes
+
+- Changes since 0.44.9:
+
+  - fix(prints): keep no content in keyed episode saves and close review gaps
+  - feat(prints): add a Music view with a player that keeps playing
+  - fix(prints): keep a saved shot readable, complete and safe to repeat
+  - feat(prints): keep episodes and their shot lists
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/caps@0.30.0
+  - @fungi.computer/agar-browser@0.6.0
+  - @fungi.computer/shiitake-extensions@0.20.8
+
 ## 0.44.9
 
 ### Patch Changes
