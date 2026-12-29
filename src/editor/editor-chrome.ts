@@ -109,7 +109,6 @@ export function editorChrome(
           {
             id: "approve-access",
             label: "Approve access",
-            variant: "outline" as const,
             disabled: state.approvingAccess,
             run: actions.approveAccess,
           },
@@ -121,7 +120,6 @@ export function editorChrome(
           {
             id: "resolve-conflict",
             label: "Choose version",
-            variant: "outline" as const,
             run: actions.resolveConflict,
           },
         ]
@@ -130,7 +128,6 @@ export function editorChrome(
             {
               id: "save-now",
               label: "Save now",
-              variant: "outline" as const,
               disabled: state.saving,
               run: actions.saveNow,
             },
@@ -141,7 +138,6 @@ export function editorChrome(
           {
             id: "move-triggers",
             label: `Switch triggers to ${state.olderTriggers.latest}`,
-            variant: "outline" as const,
             disabled: state.movingTriggers === true,
             run: actions.moveTriggers,
           },
@@ -152,11 +148,6 @@ export function editorChrome(
           {
             id: "run",
             label: "Run",
-            variant: !state.runnable
-              ? ("ghost" as const)
-              : state.unchangedPublished || readOnly
-                ? ("primary" as const)
-                : ("outline" as const),
             disabled: !state.runnable,
             hint: !state.runnable
               ? "Publish a version to run this workflow."
@@ -170,7 +161,6 @@ export function editorChrome(
           {
             id: "test",
             label: state.testStarting ? "Testing…" : "Test workflow",
-            variant: "outline" as const,
             // A test runs the saved draft: wait for what is on screen to be saved.
             disabled:
               state.testStarting ||
@@ -199,7 +189,6 @@ export function editorChrome(
           {
             id: "restore",
             label: "Restore as draft",
-            variant: "primary" as const,
             disabled: state.saving || state.restoring || state.conflict,
             run: actions.restore,
           },
@@ -217,11 +206,6 @@ export function editorChrome(
                     : state.latestVersion === undefined
                       ? "Publish"
                       : `Publish as v${String(state.latestVersion + 1)}`,
-              variant: state.unchangedPublished
-                ? ("ghost" as const)
-                : state.hasRunPanel
-                  ? ("outline" as const)
-                  : ("primary" as const),
               hint: !state.runnable
                 ? "Publish a version to run this workflow."
                 : undefined,
@@ -237,7 +221,6 @@ export function editorChrome(
                     label: state.publishing
                       ? "Publishing & running…"
                       : "Publish & run",
-                    variant: "primary" as const,
                     hint: !state.runnable
                       ? "Publish a version to run this workflow."
                       : undefined,
@@ -267,10 +250,21 @@ export function editorChrome(
     "save-now",
     "move-triggers",
   ]);
+  // The one command the title bar draws heavier: none while it would do nothing.
+  const idle =
+    primaryId === "run"
+      ? !state.runnable
+      : primaryId === "publish" && state.unchangedPublished;
   const saved = savedWords(state);
   const problems = problemWords(state);
   return {
-    primary: commands.filter((command) => beside.has(command.id)),
+    primary: commands
+      .filter((command) => beside.has(command.id))
+      .map((command) =>
+        !idle && command.id === primaryId
+          ? { ...command, variant: "primary" as const }
+          : command,
+      ),
     menu: commands.filter((command) => !beside.has(command.id)),
     status: [
       {

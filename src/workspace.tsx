@@ -518,7 +518,6 @@ export function WorkflowWorkspace({
           {
             id: "workflow-runs",
             label: "Runs",
-            variant: "ghost",
             run: () => {
               go({
                 scope: { kind: "all-runs", workflowId },
@@ -529,7 +528,6 @@ export function WorkflowWorkspace({
           {
             id: "ask-agent",
             label: "Ask an Agent",
-            variant: "outline",
             disabled: building !== null,
             run: () => {
               setAskOpen((open) => !open);
@@ -732,7 +730,7 @@ export function WorkflowWorkspace({
                   <Button
                     key={command.id}
                     size="xs"
-                    variant={command.variant ?? "outline"}
+                    variant="outline"
                     disabled={command.disabled}
                     onClick={command.run}
                   >

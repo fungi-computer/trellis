@@ -1,5 +1,28 @@
 # @fungi.computer/trellis
 
+## 0.46.0
+
+### Minor Changes
+
+- Changes since 0.45.0:
+
+  - fix(prints): give a made take back by id and show its whole prompt
+  - feat(prints): make, list and pick a shot's takes
+  - fix(caps): keep title bar text and targets full size, and mark the main
+    command
+  - fix(caps): draw window title bar tabs and commands quiet
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar@0.59.1
+  - @fungi.computer/caps@0.30.1
+  - @fungi.computer/agar-browser@0.6.1
+  - @fungi.computer/braid@0.10.13
+  - @fungi.computer/workflows-wire@0.8.13
+  - @fungi.computer/shiitake-extensions@0.20.9
+
 ## 0.45.0
 
 ### Minor Changes
