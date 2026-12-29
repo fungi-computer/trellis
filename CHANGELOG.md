@@ -1,5 +1,13 @@
 # @fungi.computer/trellis
 
+## 0.44.8
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/caps@0.29.0
+  - @fungi.computer/agar-browser@0.6.0
+
 ## 0.44.7
 
 ### Patch Changes
