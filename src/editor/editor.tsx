@@ -332,6 +332,11 @@ function Editor({
         });
       return reportFailure(message);
     }
+    // Sending the same draft again cannot work, so nothing offers to.
+    if (saveError?.kind === "too-large")
+      return reportFailure(
+        `Draft could not be saved: ${loadCauseWords(saveError)} Shorten a Code step or split the workflow. Your edits are still in this window.`,
+      );
     if (saveError)
       return reportFailure(
         `Draft could not be saved: ${loadCauseWords(saveError)} Your edits remain in this window, and Trellis keeps trying.`,
@@ -674,7 +679,9 @@ function Editor({
         unsaved: state.draft !== state.document?.draft,
         saving: state.saving,
         conflict,
-        saveFailed: state.saveError !== null,
+        saveFailed:
+          state.saveError !== null && state.saveError.kind !== "too-large",
+        tooLarge: state.tooLarge,
         olderTriggers: older.older,
         movingTriggers: older.moving,
         catalogLoading: state.catalogLoading,

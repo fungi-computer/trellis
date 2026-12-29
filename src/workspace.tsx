@@ -596,6 +596,7 @@ export function WorkflowWorkspace({
           onImported={choose}
           dialog={shareDialog}
           onDialog={setShareDialog}
+          onFail={fail}
         />
       ) : null}
       {needsGit && scope.kind === "all-runs" ? (

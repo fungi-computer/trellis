@@ -47,6 +47,8 @@ export function useDraft(store: DraftStore) {
   /** No save starts while a failed one waits for its next try. */
   const [retryWaiting, setRetryWaiting] = useState(false);
   const failedSaves = useRef(0);
+  /** A draft the host refused for its size: only a different one is sent. */
+  const [refused, setRefused] = useState<Draft | null>(null);
   const [conflict, setConflict] = useState(false);
   const [saving, setSaving] = useState(false);
   const [restoring, setRestoring] = useState(false);
@@ -256,6 +258,7 @@ export function useDraft(store: DraftStore) {
       restoring ||
       conflict ||
       retryWaiting ||
+      draft === refused ||
       !isDefinition(draft.definition)
     )
       return;
@@ -286,7 +289,8 @@ export function useDraft(store: DraftStore) {
           setSaveError((shown) =>
             JSON.stringify(shown) === JSON.stringify(next) ? shown : next,
           );
-          setRetryWaiting(true);
+          if (next.kind === "too-large") setRefused(draft);
+          else setRetryWaiting(true);
         },
       )
       .finally(() => {
@@ -301,6 +305,7 @@ export function useDraft(store: DraftStore) {
     restoring,
     conflict,
     retryWaiting,
+    refused,
   ]);
   useEffect(() => {
     if (!retryWaiting) return;
@@ -331,6 +336,7 @@ export function useDraft(store: DraftStore) {
       unsaved &&
       !conflict &&
       !retryWaiting &&
+      draft !== refused &&
       draft !== null &&
       isDefinition(draft.definition)
     )
@@ -338,7 +344,7 @@ export function useDraft(store: DraftStore) {
     const waiting = [...leaving.current];
     leaving.current.clear();
     for (const settle of waiting) settle(!unsaved);
-  }, [unsaved, conflict, retryWaiting, draft, leaveAttempt]);
+  }, [unsaved, conflict, retryWaiting, draft, refused, leaveAttempt]);
   /** Save what is on screen now, without the idle pause: whether it is saved. */
   const saveNow = useCallback(
     () =>
@@ -575,6 +581,11 @@ export function useDraft(store: DraftStore) {
     versions,
     error,
     saveError,
+    /** The size refusal of the draft on screen; an edit ends it. */
+    tooLarge:
+      draft !== null && draft === refused && saveError?.kind === "too-large"
+        ? saveError
+        : null,
     conflict,
     saving,
     catalogError,

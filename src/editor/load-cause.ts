@@ -1,6 +1,7 @@
 import { typedFailureCause } from "@fungi.computer/agar/errors";
 import * as z from "zod";
 import {
+  appBodySizeMessage,
   failureMessage,
   NetworkRequestError,
   typedFailureMessage,
@@ -21,6 +22,11 @@ const loadCauseSchema = S.Union([
     subject: S.Literals(["catalog", "workflow"]),
   }),
   S.Struct({ kind: S.Literal("transport") }),
+  S.Struct({
+    kind: S.Literal("too-large"),
+    bytes: S.optionalKey(S.Finite),
+    limit: S.optionalKey(S.Finite),
+  }),
   S.Struct({ kind: S.Literal("denied") }),
   S.Struct({ kind: S.Literal("unavailable") }),
   S.Struct({ kind: S.Literal("rebuilding") }),
@@ -70,6 +76,17 @@ export function loadCauseWords(cause: LoadCause): string {
         : "the Hub's reply didn't match what Trellis expects.";
     case "transport":
       return "couldn't reach the Hub.";
+    case "too-large":
+      return cause.bytes === undefined
+        ? "this workflow is more than the workflow host accepts in one go."
+        : appBodySizeMessage(
+            "this workflow",
+            {
+              bytes: cause.bytes,
+              ...(cause.limit !== undefined && { limit: cause.limit }),
+            },
+            "saved",
+          );
     case "denied":
       return "Trellis doesn't have the access it needs.";
     case "unavailable":
@@ -103,6 +120,8 @@ export function workflowRefusal(
       return new LoadFailure({ kind: "denied" });
     case "unavailable":
       return new LoadFailure({ kind: "unavailable" });
+    case "too_large":
+      return new LoadFailure({ kind: "too-large" });
     default:
       return new LoadFailure(
         { kind: "host-refusal" },
@@ -115,7 +134,11 @@ const isAppErrorTag = S.is(S.Struct({ name: S.Literal("AppError") }));
 
 /** Closed Workflow read causes and the host's own safe App failure wording. */
 export function workflowFailureMessage(what: string, cause: unknown): string {
-  if (cause instanceof LoadFailure && isAppErrorTag(cause.cause))
+  if (
+    cause instanceof LoadFailure &&
+    cause.load.kind !== "too-large" &&
+    isAppErrorTag(cause.cause)
+  )
     return typedFailureMessage(what, cause.cause);
   if (cause instanceof NetworkRequestError) return failureMessage(what, cause);
   if (cause instanceof z.ZodError)

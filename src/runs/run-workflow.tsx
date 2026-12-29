@@ -309,11 +309,14 @@ export function RunWorkflow({
               );
               return { kind: "refused" };
             }
-            if (result.kind === "invalid")
-              return {
-                kind: "refused",
-                error: result.issues.map((issue) => issue.message).join("; "),
-              };
+            if (result.kind === "invalid") {
+              setStartError(
+                new Error(
+                  result.issues.map((issue) => issue.message).join("; "),
+                ),
+              );
+              return { kind: "refused" };
+            }
             setStartError(
               new Error(
                 "This request id was already used for a different run. Start a new run instead.",
