@@ -1,5 +1,21 @@
 # @fungi.computer/trellis
 
+## 0.46.2
+
+### Patch Changes
+
+- Changes since 0.46.1:
+
+  - fix(oyster): let a background job finish once it has given way
+
+- Updated dependencies
+  - @fungi.computer/puffball@0.30.3
+  - @fungi.computer/agar@0.59.3
+  - @fungi.computer/braid@0.10.15
+  - @fungi.computer/workflows-wire@0.8.15
+  - @fungi.computer/agar-browser@0.6.3
+  - @fungi.computer/shiitake-extensions@0.20.11
+
 ## 0.46.1
 
 ### Patch Changes

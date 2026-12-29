@@ -28,6 +28,7 @@ import {
 } from "@fungi.computer/braid";
 import {
   actorLane,
+  backgroundPreemptionLimit,
   memberLane,
   backgroundOriginSchema,
   type BackgroundBinding,
@@ -198,7 +199,9 @@ export function createPublicationJobs(
     priority: 0,
     state: "queued",
     payload: { publicationId: row.id, step: row.step },
-    recovery: { maxRecoveries: 3 },
+    // The host cuts a frame for saves this often; one recovery more is left for
+    // a frame that was really lost.
+    recovery: { maxRecoveries: backgroundPreemptionLimit + 1 },
   });
   function storedOrigin(value: string): BackgroundOrigin | null {
     try {
