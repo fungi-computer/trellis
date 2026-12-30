@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as z from "zod";
-import type { HostUi } from "@fungi.computer/agar";
+import type { AppWindow, HostUi } from "@fungi.computer/agar";
 import { Button } from "@fungi.computer/caps/components/button";
 import { Input } from "@fungi.computer/caps/components/input";
 import {
@@ -11,6 +11,7 @@ import {
 import { emptyDraft } from "./editor/draft-store.js";
 import { Templates } from "./templates/templates.js";
 import type { OpenInApp } from "./runs/run-timeline.js";
+import type { EditorGuard } from "./editor/unsaved-changes.js";
 import type { WorkflowClient } from "./workflow-client.js";
 
 const capabilityDenied = z.object({ code: z.literal("CAPABILITY_DENIED") });
@@ -18,6 +19,8 @@ const capabilityDenied = z.object({ code: z.literal("CAPABILITY_DENIED") });
 /** Creation is a page, with the existing template and Agent owners doing the work. */
 export function NewWorkflow({
   client,
+  appWindow,
+  onGuard,
   onBlank,
   onUse,
   onBuilding,
@@ -30,6 +33,8 @@ export function NewWorkflow({
   openIn,
 }: {
   client: WorkflowClient;
+  appWindow?: Pick<AppWindow, "onRecoverUnsavedText">;
+  onGuard?: (guard: EditorGuard | null) => void;
   openIn?: OpenInApp | undefined;
   onBlank: () => void;
   onUse: (id: string) => void;
@@ -43,6 +48,31 @@ export function NewWorkflow({
 }) {
   const [description, setDescription] = useState("");
   const [asking, setAsking] = useState(false);
+  const initialDraft = useRef("");
+  initialDraft.current = asking ? "" : description;
+  const askGuard = useRef<EditorGuard | null>(null);
+  const receiveAskGuard = useCallback((guard: EditorGuard | null) => {
+    askGuard.current = guard;
+  }, []);
+  useEffect(
+    () =>
+      appWindow?.onRecoverUnsavedText(() =>
+        initialDraft.current === ""
+          ? []
+          : [{ title: "Ask an Agent", text: initialDraft.current }],
+      ),
+    [appWindow],
+  );
+  useEffect(() => {
+    onGuard?.({
+      unsaved: () =>
+        initialDraft.current !== "" || (askGuard.current?.unsaved() ?? false),
+      leave: async () => askGuard.current?.leave() ?? true,
+    });
+    return () => {
+      onGuard?.(null);
+    };
+  }, [onGuard]);
   async function prepare() {
     try {
       return await client.createDraft("workflow", emptyDraft());
@@ -84,6 +114,8 @@ export function NewWorkflow({
       </div>
       {asking ? (
         <AskAgent
+          appWindow={appWindow}
+          onGuard={receiveAskGuard}
           inline
           initialText={description}
           client={client}

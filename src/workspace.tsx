@@ -96,7 +96,7 @@ export function WorkflowWorkspace({
   /** The App whose window status bar reports the library. */
   statusApp?: Pick<AppRoot, "ui"> | null;
   /** Asks before the App's window closes while edits are not saved. */
-  appWindow?: Pick<AppWindow, "onBeforeClose">;
+  appWindow?: Pick<AppWindow, "onBeforeClose" | "onRecoverUnsavedText">;
 }) {
   const [content, setContent] = useState<HTMLDivElement | null>(null);
   const narrow = useNarrowEditor(content);
@@ -185,6 +185,10 @@ export function WorkflowWorkspace({
   const receiveGuard = useCallback((guard: EditorGuard | null) => {
     editorGuard.current = guard;
   }, []);
+  const askGuard = useRef<EditorGuard | null>(null);
+  const receiveAskGuard = useCallback((guard: EditorGuard | null) => {
+    askGuard.current = guard;
+  }, []);
   // A first workflow stays open the same way until it is a saved draft.
   const firstRunGuard = useRef<EditorGuard | null>(null);
   const receiveFirstRunGuard = useCallback((guard: EditorGuard | null) => {
@@ -194,8 +198,15 @@ export function WorkflowWorkspace({
   if (scope.kind === "blank" && !firstRunOpen) setFirstRunOpen(true);
   useEffect(
     () =>
-      appWindow?.onBeforeClose(async () => {
-        for (const guard of [editorGuard.current, firstRunGuard.current])
+      appWindow?.onBeforeClose(async (mode) => {
+        const guards = [
+          editorGuard.current,
+          firstRunGuard.current,
+          askGuard.current,
+        ];
+        if (mode === "automatic")
+          return !guards.some((guard) => guard?.unsaved());
+        for (const guard of guards)
           if (guard && !(await guard.leave())) return false;
         return true;
       }),
@@ -689,6 +700,8 @@ export function WorkflowWorkspace({
       <div className="wf-editor-host" hidden={!editing} ref={setContent}>
         {editing && workflowId !== null && (askOpen || building !== null) ? (
           <AskAgent
+            appWindow={appWindow}
+            onGuard={receiveAskGuard}
             client={client}
             workflowId={workflowId}
             building={
@@ -762,6 +775,8 @@ export function WorkflowWorkspace({
       </div>
       {firstRunOpen ? (
         <FirstRun
+          appWindow={appWindow}
+          onAskGuard={receiveAskGuard}
           client={client}
           active={firstRun}
           onGuard={receiveFirstRunGuard}
@@ -830,6 +845,8 @@ export function WorkflowWorkspace({
       ) : null}
       {newWorkflow ? (
         <NewWorkflow
+          appWindow={appWindow}
+          onGuard={receiveAskGuard}
           openIn={openIn}
           client={client}
           onBlank={() => {

@@ -1,5 +1,27 @@
 # @fungi.computer/trellis
 
+## 0.47.4
+
+### Patch Changes
+
+- Changes since 0.47.3:
+
+  - fix(hub): preserve unconfirmed App work across updates
+  - fix(agar): keep busy windows and unsaved work open silently on polls
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.6.8
+  - @fungi.computer/agar@0.61.1
+  - @fungi.computer/caps@0.30.3
+  - @fungi.computer/puffball@0.30.6
+  - @fungi.computer/shiitake-extensions@0.20.17
+  - @fungi.computer/braid@0.11.3
+  - @fungi.computer/workflows-wire@0.8.21
+
 ## 0.47.3
 
 ### Patch Changes

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import * as z from "zod";
 import { workflowFailureMessage } from "./editor/load-cause.js";
-import type { HostUi } from "@fungi.computer/agar";
+import type { AppWindow, HostUi } from "@fungi.computer/agar";
 import { Button } from "@fungi.computer/caps/components/button";
 import { Sigil } from "@fungi.computer/sigils";
 import { WorkflowEditor } from "./editor/editor.js";
@@ -119,8 +119,12 @@ export function FirstRun({
   openGrove,
   active = true,
   onGuard,
+  appWindow,
+  onAskGuard,
 }: {
   client: WorkflowClient;
+  appWindow?: Pick<AppWindow, "onRecoverUnsavedText">;
+  onAskGuard?: (guard: EditorGuard | null) => void;
   /** Off screen, it keeps its edits but draws nothing. */
   active?: boolean;
   onGuard?: (guard: EditorGuard | null) => void;
@@ -226,6 +230,8 @@ export function FirstRun({
         </h2>
         {asking ? (
           <AskAgent
+            appWindow={appWindow}
+            onGuard={onAskGuard}
             inline
             client={client}
             workflowId={null}

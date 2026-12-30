@@ -1,7 +1,7 @@
 import "./ask-agent.css";
 import { useEffect, useRef, useState } from "react";
 import * as z from "zod";
-import type { HostUi } from "@fungi.computer/agar";
+import type { AppWindow, HostUi } from "@fungi.computer/agar";
 import { X } from "lucide-react";
 import { EmptyState } from "@fungi.computer/caps/blocks/empty-state";
 import { Button } from "@fungi.computer/caps/components/button";
@@ -14,6 +14,7 @@ import { Sigil } from "@fungi.computer/sigils";
 import type { WorkflowClient } from "../workflow-client.js";
 import { BuildingBar } from "./building-bar.js";
 import { newAskRequestId } from "./ask-request-id.js";
+import type { EditorGuard } from "../editor/unsaved-changes.js";
 
 const capabilityDenied = z.object({ code: z.literal("CAPABILITY_DENIED") });
 /** How often the count of the Agent's saves is read while it builds. */
@@ -107,7 +108,12 @@ export function AskAgent({
   inline = false,
   initialText = "",
   openGrove,
+  appWindow,
+  onGuard,
 }: {
+  appWindow?: Pick<AppWindow, "onRecoverUnsavedText"> | undefined;
+  /** Contribute to the workspace's one window consultation. */
+  onGuard?: ((guard: EditorGuard | null) => void) | undefined;
   client: Pick<
     WorkflowClient,
     "listChats" | "listScheduleAgents" | "askAgent" | "draftHead"
@@ -139,6 +145,28 @@ export function AskAgent({
   const [text, setText] = useState(initialText);
   const [sending, setSending] = useState(false);
   const inFlight = useRef(false);
+  const acceptedText = useRef<string | null>(null);
+  const unsent = useRef("");
+  unsent.current = text === acceptedText.current ? "" : text;
+  useEffect(
+    () =>
+      appWindow?.onRecoverUnsavedText(() =>
+        unsent.current === ""
+          ? []
+          : [{ title: "Ask an Agent", text: unsent.current }],
+      ),
+    [appWindow],
+  );
+  useEffect(() => {
+    onGuard?.({
+      unsaved: () => inFlight.current || unsent.current !== "",
+      // Text is confirmed by the host; an unfinished send must finish first.
+      leave: () => Promise.resolve(!inFlight.current),
+    });
+    return () => {
+      onGuard?.(null);
+    };
+  }, [onGuard]);
   const offers = useRef(new Set<() => void>());
   const [saves, setSaves] = useState(0);
   // No save for a while: done when it saved before, else it may need an answer.
@@ -349,6 +377,7 @@ export function AskAgent({
         } else notify(reason.message);
         return;
       }
+      acceptedText.current = text;
       setSaves(0);
       onBuilding(target, draftId);
     } catch (cause) {
