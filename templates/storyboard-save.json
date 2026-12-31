@@ -1710,7 +1710,7 @@
             "title": "Animate the panel",
             "app": "prints",
             "method": "generateVideo",
-            "methodDigest": "sha256:53b78362ba7d63121f7b5c2c58e76ce929bd666dd51243216250d524d745c82d",
+            "methodDigest": "sha256:7f1d1f624b29983b66028fb2033e661a35359a4b880a893f2d2d92139ba43c86",
             "values": {
               "settings": {
                 "from": {

@@ -21,7 +21,7 @@
         "$TURBO_ROOT$/apps/bonsai/shared/{actors.ts,contract.ts,hooks.ts,picker-options.ts,presentation.ts,repo-name.ts,repository-deletion.ts}",
         "$TURBO_ROOT$/apps/inkcap/backend/{document-activity.ts,gills.ts,methods.ts}",
         "$TURBO_ROOT$/apps/inkcap/src/document-activity-contract.ts",
-        "$TURBO_ROOT$/apps/prints/backend/{binding-call.ts,collections.ts,composition-contracts.ts,derived-id.ts,episode-contracts.ts,episode-methods.ts,episodes.ts,gills.ts,library-selection.ts,member-methods.ts,method-contracts.ts,method-pending.ts,methods.ts,moved-paths.ts,output-page.ts,print-records.ts,prints-index.ts,takes.ts,model-name.ts,prompt-characters.ts,prompt-styles.ts}",
+        "$TURBO_ROOT$/apps/prints/backend/{binding-call.ts,collections.ts,composition-contracts.ts,computer-read.ts,derived-id.ts,episode-contracts.ts,episode-methods.ts,episodes.ts,generated-reference-default.ts,gills.ts,library-selection.ts,member-methods.ts,method-contracts.ts,method-pending.ts,methods.ts,moved-paths.ts,output-page.ts,print-records.ts,prints-index.ts,takes.ts,model-name.ts,prompt-characters.ts,prompt-styles.ts}",
         "$TURBO_ROOT$/apps/prints/library-folder.ts",
         "$TURBO_ROOT$/apps/prints/src/{episode-ids.ts,generation-limit.ts,library-view.ts,media-completion-contract.ts,media-recovery-contract.ts,media-settings.ts,member-methods.ts,print-cost.ts,print-identity.ts,tile-size.ts,print-record-schema.ts,prompt-character-mutations.ts,model-name.ts,prompt-characters.ts,prompt-styles.ts,reference-mentions.ts}",
         "$TURBO_ROOT$/apps/shed/backend/{gills.ts,methods.ts,observation.ts,process-page.ts,runs.ts}",
