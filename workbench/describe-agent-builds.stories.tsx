@@ -43,6 +43,7 @@ function client(options: { chats: typeof chats; saves: number }) {
             agentId,
             name: index === 0 ? "Moss" : "Fern",
             avatar: seededAvatar(agentId),
+            hosting: "hosted" as const,
             sessionOperations: ["agent.send" as const],
           })),
         ),
