@@ -1,5 +1,11 @@
 # @fungi.computer/trellis
 
+## 0.47.25
+
+### Patch Changes
+
+- @fungi.computer/shiitake-extensions@0.25.2
+
 ## 0.47.24
 
 ### Patch Changes
