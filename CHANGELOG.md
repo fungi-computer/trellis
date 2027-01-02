@@ -1,5 +1,32 @@
 # @fungi.computer/trellis
 
+## 0.48.0
+
+### Minor Changes
+
+- Changes since 0.47.26:
+
+  - fix(trellis): tell Agents that workflow runs need a person
+  - fix(prints): keep the Agent character list a saved Workflow can still run
+  - fix(prints): preserve characters across stale edits and failed saves
+  - fix(prints): preserve character names across App discovery
+  - feat(prints): let Agents manage saved characters
+
+### Patch Changes
+
+- Updated dependencies
+- Updated dependencies
+- Updated dependencies
+  - @fungi.computer/agar-browser@0.7.11
+  - @fungi.computer/agar@0.69.3
+  - @fungi.computer/cairn@0.1.4
+  - @fungi.computer/braid@0.11.20
+  - @fungi.computer/shiitake-extensions@0.25.4
+  - @fungi.computer/workflows-wire@0.8.38
+  - @fungi.computer/puffball@0.31.2
+  - @fungi.computer/watchdog@0.6.1
+  - @fungi.computer/caps@0.31.0
+
 ## 0.47.26
 
 ### Patch Changes

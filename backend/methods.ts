@@ -20,6 +20,7 @@ import { repositoryMethods } from "./repository-scope.js";
 import * as Schema from "effect/Schema";
 import { reviewAnswerSchema } from "@fungi.computer/braid";
 import {
+  AppMethodRefusal,
   defineAppBackend,
   defineAppMethod,
 } from "@fungi.computer/agar/backend-definition";
@@ -152,7 +153,16 @@ export const appBackend = defineAppBackend<WorkflowMethodContext>({
               : { workflowId: input.workflowId },
           ),
         );
-        if ("error" in reply) throw new Error("Workflow run list unavailable");
+        if ("error" in reply) {
+          const denied =
+            reply.error === "not_granted" || reply.error === "revoked";
+          throw new AppMethodRefusal(
+            denied ? "forbidden" : "unavailable",
+            denied
+              ? "The host refused access to workflow runs. Nothing was listed."
+              : "Workflow runs could not be listed. Try again.",
+          );
+        }
         return reply.runs.map((row) => {
           if ("draftRevision" in row)
             return {
