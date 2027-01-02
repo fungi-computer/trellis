@@ -17,7 +17,7 @@
       ],
       "inputs": [
         "$TURBO_EXTENDS$",
-        "$TURBO_ROOT$/apps/bonsai/backend/{background.ts,build-log-tail.ts,build-workflow.ts,change-copy.ts,changes.ts,diff.ts,file-edits.ts,files-copy.ts,gills.ts,git.ts,graph-commit-copies.ts,history.ts,merge.ts,methods.ts,policy.ts,read-copy-page.ts,repository-copy.ts,reviews.ts,service.ts,state.ts}",
+        "$TURBO_ROOT$/apps/bonsai/backend/{background.ts,build-log-tail.ts,build-workflow.ts,change-copy.ts,changes.ts,diff.ts,file-edits.ts,files-copy.ts,gills.ts,git.ts,graph-commit-copies.ts,history.ts,immutable-copy.ts,merge.ts,methods.ts,policy.ts,read-copy-page.ts,repository-copy.ts,reviews.ts,service.ts,state.ts}",
         "$TURBO_ROOT$/apps/bonsai/shared/{actors.ts,contract.ts,hooks.ts,picker-options.ts,presentation.ts,repo-name.ts,repository-deletion.ts}",
         "$TURBO_ROOT$/apps/inkcap/backend/{document-activity.ts,gills.ts,methods.ts}",
         "$TURBO_ROOT$/apps/inkcap/src/document-activity-contract.ts",
